@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark"><title>برنامهٔ آذر ۱۴۰۵</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1218;--card:#171c26;--bd:#2a3142;--tx:#e9ecf3;--dim:#8b93a7;--ac:#2dd4bf;
+--w:#f2b134;--l:#a78bfa;--g:#2dd4bf;--f:#f472b6;--h:#fb923c;--r:#64748b;--s:#6366f1;--u:#22d3ee;
+padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;margin:0;padding:0}html,body{background:var(--bg)}
+body{font-family:'Vazirmatn',system-ui,sans-serif;color:var(--tx);line-height:1.8;padding:0 14px 60px;max-width:760px;margin:auto}
+h1{font-size:22px;font-weight:800;margin:18px 0 2px}.sub{color:var(--dim);font-size:13px;margin-bottom:10px}
+.nav{display:flex;gap:6px;margin:10px 0;overflow-x:auto;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
+.nav button{font:inherit;font-size:13px;padding:7px 13px;border-radius:99px;border:1px solid var(--bd);background:var(--card);color:var(--dim);white-space:nowrap}
+.nav button.on{background:var(--ac);color:#0f1218;border-color:var(--ac);font-weight:600}
+.v{display:none}.v.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h3{font-size:15px;margin-bottom:6px}.note{font-size:12.5px;color:var(--dim)}
+.row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:none}
+.chk{appearance:none;-webkit-appearance:none;width:21px;height:21px;border-radius:50%;border:2px solid var(--bd);flex-shrink:0;margin-top:3px;position:relative}
+.chk:checked{background:var(--c);border-color:var(--c)}.chk:checked::after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#0f1218;font-size:12px;font-weight:700}
+.row.done{opacity:.5}.row.done b{text-decoration:line-through}.row b{font-size:14px}
+.t{font-size:11px;color:var(--dim);direction:ltr;min-width:80px;text-align:left;padding-top:3px}
+.bar{height:8px;border-radius:9px;background:var(--bd);overflow:hidden;margin:8px 0 12px}.bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
+.hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.hd button{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.cal div{font-size:10px;color:var(--dim);text-align:center}
+.cal .d{border:1px solid var(--bd);background:var(--card);border-radius:8px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--tx);font-size:12px}
+.cal .d.sel{outline:2px solid var(--ac)}.cal .d.today{border-color:var(--w)}
+.ring{width:20px;height:20px;border-radius:50%;background:conic-gradient(var(--ac) calc(var(--p)*1%),var(--bd) 0);display:flex;align-items:center;justify-content:center}
+.ring::after{content:'';width:12px;height:12px;border-radius:50%;background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:right}th{color:var(--dim);font-size:12px}
+td:nth-child(2){white-space:nowrap;color:var(--ac)}td.n{color:var(--dim);font-size:11.5px;white-space:normal}
+.pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--ac);color:#0f1218;margin-inline-start:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats .card{text-align:center;padding:10px}.stats svg{max-width:84px}
+ul.l{padding-inline-start:18px;font-size:13px}ul.l li{margin:3px 0}svg text{font-family:inherit}
+</style></head><body>
+<h1>برنامهٔ آذر ۱۴۰۵</h1>
+<p class="sub">حجم‌گیری · ۴ روز باشگاه · شرکت ۸:۳۰–۱۷:۳۰ · دانشگاه (دوشنبه و سه‌شنبه) · بلاکچین/DeFi · کوانتوم · کتاب در مسیر</p>
+<div class="nav" id="nav"><button class="on" data-v="today">امروز</button><button data-v="gym">باشگاه</button><button data-v="food">تغذیه</button><button data-v="rec">ریکاوری و ایمنی</button><button data-v="study">مطالعه</button><button data-v="week">برنامهٔ روز</button><button data-v="stats">آمار</button></div>
+
+<div class="v on" id="today">
+<div class="card"><div class="hd"><div><h3 id="dt">...</h3><span class="note" id="ds"></span></div><div><button id="pv">◀</button> <button id="td">امروز</button> <button id="nx">▶</button></div></div><div class="bar"><i id="pf"></i></div><div id="list"></div></div>
+<div class="card"><h3>تقویم آذر</h3><div class="cal" id="cal"></div><p class="note" style="margin-top:8px">حلقه = درصد انجام آن روز. روی روز بزن تا چک‌لیستش باز شود.</p></div></div>
+
+<div class="v" id="gym"><div class="card"><h3>اصول برنامه (حجم‌گیری)</h3><ul class="l">
+<li>بالاتنه/پایین‌تنه: هر عضله ۲ بار در هفته؛ بهترین بازدهی برای ۴ جلسه</li>
+<li>حجم هدف: ۱۰ تا ۲۰ ست سخت در هفته برای هر عضله</li>
+<li>هر ست با ۱ تا ۳ تکرار ذخیره؛ حرکات سنگین استراحت ۲–۳ دقیقه، ایزوله ۶۰–۹۰ ثانیه</li>
+<li>اضافه‌بار تدریجی: وقتی همهٔ ست‌ها به سقف تکرار رسید، وزن را ~۲٫۵٪ ببر بالا</li>
+<li>گرم‌کردن: ۵ دقیقه عمومی + ۲ ست سبک حرکت اول؛ دیلود: ۲۴ تا ۳۰ آذر با ۴۰٪ ست کمتر</li>
+<li>تکنیک کنترل‌شده (نزول ۲–۳ ثانیه)، دامنهٔ کامل حرکت</li></ul></div><div id="gyms"></div>
+<div class="card"><h3>عضلات اضافه‌شده</h3><p class="note">تراپز، پشت‌شانه، ساعد، براکیالیس، سرینی، داخل و بیرون ران، مورب‌های شکم و فیله کمر — همه در جلسه‌ها جا گرفته‌اند.</p></div></div>
+
+<div class="v" id="food">
+<div class="card"><h3>اهداف روزانه (قد ۱۷۵، وزن ۶۹، سن ۲۸)</h3><ul class="l"><li>کالری: حدود ۲۸۰۰ تا ۳۰۰۰ (تخمین نگهداری ~۲۵۵۰، مازاد ~۲۵۰–۴۰۰)</li><li>پروتئین: ۱۱۰ تا ۱۵۰ گرم (۱٫۶–۲٫۲ گرم به ازای هر کیلو)</li><li>چربی: ۵۵ تا ۷۰ گرم؛ بقیه کربوهیدرات (~۴۰۰ گرم)</li><li>هدف وزنی: ۰٫۲۵ تا ۰٫۵ کیلو افزایش در هفته؛ اگر کمتر بود ~۱۵۰–۲۰۰ کالری اضافه کن</li><li>هر هفته یک بار صبح ناشتا وزن کن و میانگین بگیر</li></ul><p class="note">این اعداد تخمین شروع‌اند، نه حکم قطعی؛ با روند وزن و قدرت اصلاحشان کن.</p></div>
+<div class="card"><h3>وعده‌ها در روز باشگاه</h3><ul class="l"><li>۰۷:۲۵ صبحانه: تخم‌مرغ + نان/جو دوسر + میوه</li><li>۱۰:۳۰ میان‌وعده: مغزها + ماست یا میوه</li><li>۱۲:۰۰ ناهار: برنج/ماکارونی + مرغ/گوشت/ماهی + سالاد</li><li>۱۶:۴۵ پیش‌تمرین: موز + شیر یا نان‌وپنیر (کربوهیدرات سریع)</li><li>۱۹:۳۰ شام بعد باشگاه: ۳۰ تا ۴۰ گرم پروتئین + کربوهیدرات زیاد (برنج، سیب‌زمینی، نان سنگک)</li><li>۲۲:۰۰ قبل خواب: ماست/کشک/شیر</li></ul></div>
+<div class="card"><h3>مکمل‌های با شواهد قوی</h3><p class="note">کراتین مونوهیدرات ۳ تا ۵ گرم روزانه؛ پروتئین وی فقط برای تکمیل پروتئین؛ امگا۳ و ویتامین D در صورت کمبود (با آزمایش). آب کافی: روز تمرین بیشتر.</p></div></div>
+
+<div class="v" id="rec">
+<div class="card"><h3>خواب</h3><p class="note">۷ تا ۹ ساعت؛ خواب ۲۳:۰۰ تا ۷:۱۵ حدود ۸ ساعت می‌دهد. ساعت ثابت، اتاق تاریک و خنک، بدون صفحه ۳۰ دقیقه قبل. عضله در خواب ساخته می‌شود.</p></div>
+<div class="card"><h3>ریکاوری</h3><ul class="l"><li>۷ تا ۱۰ هزار قدم در روز، پنجشنبه و جمعه پیاده‌روی</li><li>کشش و تحرک مفاصل ۱۰ دقیقه بعد تمرین یا شب</li><li>دیلود هر ۴ تا ۶ هفته</li><li>درد تیز مفصل یا تاندون = توقف و استراحت</li></ul></div>
+<div class="card"><h3>آمپول‌ها</h3><p class="note">برنامهٔ تزریق (دوز، میلی‌لیتر، روز و ساعت) را من نمی‌دهم؛ باید با پزشک ورزشی یا غدد و بر اساس آزمایش خون تنظیم شود. این برنامه مستقل از آن‌ها نوشته شده و جواب می‌دهد.</p></div>
+<div class="card"><h3>آزمایش و علائم هشدار</h3><ul class="l"><li>آزمایش پایه و دوره‌ای با پزشک: چربی خون، آنزیم کبد، هماتوکریت، هورمون‌ها، فشار خون</li><li>فوری به پزشک: سینه‌درد، سردرد شدید، تنگی نفس، تورم یا درد یک ساق، زردی چشم و پوست، تغییر خلق شدید</li></ul></div></div>
+
+<div class="v" id="study">
+<div class="card"><h3>دو مسیر یادگیری</h3><table><tr><td>مسیر ۱</td><td>بلاکچین، DeFi، اتریوم، لایه ۲ (رول‌آپ‌ها)</td></tr><tr><td>مسیر ۲</td><td>فیزیک کوانتوم، کامپیوتر کوانتومی، پساکوانتوم و اخبار روز</td></tr></table><p class="note" style="margin-top:6px">شنبه: اتریوم/EVM (شرکت) + مبانی کوانتوم (شب) · یکشنبه: DeFi (شرکت) + الگوریتم‌های Shor و Grover (شب) · چهارشنبه: لایه ۲ (شرکت) + پساکوانتوم و اخبار (شب) · پنجشنبه: بلوک عمیق هر دو مسیر + پروژهٔ بلاکچین · جمعه: مرور اخبار کوانتوم و بلاکچین. دوشنبه و سه‌شنبه به دانشگاه اختصاص دارد؛ کتاب آزاد را در مسیر شرکت↔خانه بخوان.</p></div>
+<div class="card"><h3>روش</h3><p class="note">بلوک‌های ۵۰ دقیقه کار + ۱۰ دقیقه استراحت، بدون نوتیفیکیشن. بعد هر جلسه یک خلاصهٔ ۵ خطی روی کاغذ. هر هفته یک کار عملی کوچک در پروژه یا کد آزمایشی.</p></div>
+<div class="card"><h3>دانشگاه و شرکت (ترم اول)</h3><p class="note">دوشنبه: کلاس ۸–۱۰، ۱۰–۱۲، ۱۲–۱۴. سه‌شنبه: کلاس ۱۶–۱۸ و ۱۸–۲۰. شرکت ۸:۳۰ تا ۱۷:۳۰ است، پس هر دو روز با ساعت کار تداخل دارد: دوشنبه باید ساعت کاری به بعد از ظهر منتقل شود (۱۵–۱۹) و سه‌شنبه حدود ساعت ۱۵:۱۵ خارج شوی. این‌ها را با مدیر یا منابع انسانی (مرخصی ساعتی یا ساعت کار منعطف) هماهنگ کن؛ بدون توافق، این دو روز اجرا نمی‌شود.</p></div></div>
+
+<div class="v" id="week"><div id="wk"></div></div>
+
+<div class="v" id="stats"><div class="stats" id="rings"></div>
+<div class="card"><h3>این هفته (درصد انجام هر روز)</h3><div id="c1"></div></div>
+<div class="card"><h3>روند آذر</h3><div id="c2"></div></div>
+<div class="card"><h3>به تفکیک دسته (تا امروز)</h3><div id="c3"></div></div>
+<div class="card"><h3>باشگاه این هفته</h3><div id="gymw" class="note"></div></div></div>
+
+<script>
+const A1=new Date(2026,10,22),FA=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+const K=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const DAYS=[];for(let i=0;i<30;i++){const d=new Date(A1);d.setDate(A1.getDate()+i);DAYS.push({d,p:i+1,k:K(d),w:d.getDay()})}
+const C={w:'var(--w)',l:'var(--l)',g:'var(--g)',f:'var(--f)',h:'var(--h)',r:'var(--r)',s:'var(--s)',u:'var(--u)'};
+const CN={w:'کار',l:'مطالعه',g:'بدنسازی',f:'خانواده',h:'عادات و تغذیه',r:'مسیر/استراحت',s:'خواب',u:'دانشگاه'};
+const TA={6:'اتریوم: EVM و Solidity',0:'DeFi: AMM و وام‌دهی',3:'لایه ۲: رول‌آپ‌ها'};
+const TB={6:'کوانتوم: مبانی (کیوبیت، برهم‌نهی)',0:'کوانتوم: الگوریتم‌های Shor و Grover',3:'پساکوانتوم (NIST) و اخبار کوانتوم'};
+const base=(w,a)=>[['07:15','h','بیدار، آب، مسواک'],['07:25–07:50','h','صبحانه (تخم‌مرغ + نان/جو + میوه)'],['07:50–08:30','r','مسیر تا شرکت'],['08:30–10:30','w','کار / تسک‌ها'],['10:30–10:45','h','میان‌وعده (مغزها + ماست)'],['10:45–12:00','w','کار / تسک‌ها'],['12:00–12:30','h','ناهار (برنج + پروتئین + سالاد)'],['12:30–16:00','w','کار / تسک‌ها'],['16:00–16:45','l','مطالعه: '+TA[w]],...a];
+const night=[['21:30–22:00','f','همسر و خانواده'],['22:00','h','میان‌وعدهٔ قبل خواب (ماست/شیر)'],['22:15–22:50','h','مراقبه، موزیک آرام، نوشتن روی کاغذ'],['23:00','s','خواب']];
+const gd=(w,n)=>base(w,[['16:45–17:00','h','پیش‌تمرین: موز + شیر یا نان‌وپنیر'],['17:00–17:20','r','حرکت به باشگاه'],['17:20–18:45','g','باشگاه: '+n],['19:30','h','خانه، دوش، شام بعد باشگاه (پروتئین ۳۰–۴۰ گ + کربوهیدرات زیاد)'],['20:30–21:30','l','مطالعه/دوره: '+TB[w]]]).concat(night);
+const T={6:gd(6,'بالاتنه A'),0:gd(0,'پایین‌تنه A'),2:gd(2,'بالاتنه B'),3:gd(3,'پایین‌تنه B'),
+1:base(1,[['17:00–17:45','r','مسیر به خانه'],['18:30–20:30','l','بلوک عمیق: پروژهٔ گواهی سپرده + ریسرچ بیزینس Web3'],['20:30–21:00','h','شام (پروتئین + کربوهیدرات)']]).concat(night),
+4:[['07:45','h','بیدار، آب، صبحانه کامل'],['08:30–09:15','g','پیاده‌روی + شکم و فیله در خانه'],['10:00–13:00','u','دانشگاه (جدول هنوز مشخص نیست)'],['13:00–14:00','h','ناهار'],['14:30–17:00','l','بلاکچین عمیق: دوره + پروژه'],['17:30–21:00','f','همسر و خانواده'],['22:00','h','میان‌وعدهٔ قبل خواب'],['22:15–22:50','h','مراقبه، موزیک، نوشتن'],['23:00','s','خواب']],
+5:[['08:00','h','بیدار، صبحانه'],['09:00–11:00','l','دوره‌دیدن سبک (DeFi / کوانتوم)'],['11:00–12:30','g','پیاده‌روی سبک'],['13:00','h','ناهار'],['15:00–18:00','f','بیرون با همسر'],['19:00–20:00','l','برنامه‌ریزی هفتهٔ بعد'],['22:15–22:50','h','مراقبه، موزیک، نوشتن'],['23:00','s','خواب']]};
+const G=[['شنبه — بالاتنه A','سینه + زیربغل',[['پرس سینه هالتر','۴×۶–۸','شانه عقب، پایین تا سینه'],['بارفیکس / لت سیم‌کش','۴×۸–۱۰','آرنج به پایین، نه کشیدن با کمر'],['پرس بالاسینه دمبل','۳×۸–۱۰','شیب ۳۰ درجه'],['روئینگ تکیه‌گاه‌دار','۳×۸–۱۰','تیغه‌ها را جمع کن'],['نشر جانب','۳×۱۲–۱۵','کنترل‌شده'],['پشت‌بازو سیم‌کش','۳×۱۰–۱۲',''],['جلوبازو هالتر EZ','۳×۸–۱۰','بدون تاب'],['کرانچ سیم‌کش','۳×۱۲–۱۵','گرد کردن ستون فقرات']]],
+['یکشنبه — پایین‌تنه A','پا + ساق + شکم',[['اسکات','۴×۶–۸','عمق موازی یا بیشتر'],['پرس پا','۳×۱۰–۱۲',''],['ددلیفت رومانیایی','۳×۸–۱۰','کمر صاف، لگن عقب'],['جلو پا دستگاه','۳×۱۲–۱۵',''],['پشت پا نشسته','۳×۱۰–۱۲',''],['ساق ایستاده','۴×۱۰–۱۵','مکث بالا'],['آویزان پا بالا / شکم سیم‌کش','۳×۱۲–۱۵','']]],
+['سه‌شنبه — بالاتنه B','سرشانه + پشت‌شانه + کول + بازو + ساعد',[['پرس سرشانه','۴×۶–۸',''],['رو کابل / تی‌بار','۴×۸–۱۰',''],['پرس سینه دمبل (شیب کم)','۳×۱۰–۱۲',''],['لت دست‌جمع / پول‌اور','۳×۱۰–۱۲',''],['ریورس فلای (پشت‌شانه)','۴×۱۲–۱۵','سبک و دقیق'],['شراگ دمبل (تراپز)','۳×۱۰–۱۲',''],['جلوبازو چکشی + پشت‌بازو بالاسر','۳×۱۰–۱۲',''],['رِیست کِرل / معکوس (ساعد)','۳×۱۲–۱۵','']]],
+['چهارشنبه — پایین‌تنه B','پشت پا + فیله + ساق',[['ددلیفت / تراپ‌بار','۳×۴–۶','سنگین‌ترین حرکت هفته'],['هاک اسکات / جلو اسکات','۳×۸–۱۰',''],['لانج بلغاری','۳×۱۰ هر پا',''],['هیپ‌تراست','۳×۸–۱۲','قفل کامل لگن'],['پشت پا خوابیده','۳×۱۰–۱۲',''],['هایپراکستنشن (فیله)','۳×۱۲–۱۵','تا خط صاف، نه بیشتر'],['ساق نشسته','۴×۱۲–۱۵',''],['ادداکتور/اَبداکتور + چرخش سیم‌کش','۲–۳×۱۲–۱۵','']]]];
+document.getElementById('gyms').innerHTML=G.map(g=>`<div class="card"><h3>${g[0]} <span class="pill">${g[1]}</span></h3><table><tr><th>حرکت</th><th>ست×تکرار</th><th>نکته</th></tr>${g[2].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2]}</td></tr>`).join('')}</table></div>`).join('');
+const nm=[[6,'شنبه (باشگاه)'],[0,'یکشنبه (باشگاه)'],[1,'دوشنبه (دانشگاه)'],[2,'سه‌شنبه (دانشگاه + باشگاه)'],[3,'چهارشنبه (باشگاه)'],[4,'پنجشنبه'],[5,'جمعه']];
+document.getElementById('wk').innerHTML=nm.map(n=>`<div class="card"><h3>${n[1]}</h3><table>${T[n[0]].map(r=>`<tr><td style="direction:ltr;text-align:right;color:var(--dim)">${r[0]}</td><td style="color:var(--tx);white-space:normal"><span style="color:${C[r[1]]}">●</span> ${r[2]}</td></tr>`).join('')}</table></div>`).join('');
+T[1]=[['06:45','h','بیدار، آب، صبحانه (تخم‌مرغ + نان/جو + میوه)'],['07:15–07:50','r','مسیر تا دانشگاه (کتاب آزاد)'],['08:00–10:00','u','دانشگاه: کلاس ۱'],['10:00–12:00','u','دانشگاه: کلاس ۲ (میان‌وعده: مغزها + میوه)'],['12:00–14:00','u','دانشگاه: کلاس ۳'],['14:00–14:45','h','ناهار (برنج + پروتئین + سالاد)'],['14:45–15:15','r','مسیر به شرکت (کتاب آزاد)'],['15:15–19:00','w','شرکت (ساعت جابه‌جاشده؛ نیاز به هماهنگی)'],['19:00–19:30','r','مسیر به خانه (کتاب آزاد)'],['19:45','h','شام (پروتئین + کربوهیدرات)'],['20:30–21:15','l','مرور سبک: اخبار کوانتوم و بلاکچین'],['21:15–22:00','f','همسر و خانواده'],['22:00','h','میان‌وعدهٔ قبل خواب'],['22:15–22:50','h','مراقبه، موزیک آرام، نوشتن روی کاغذ'],['23:00','s','خواب']];
+T[2]=[['07:15','h','بیدار، آب، صبحانه'],['07:50–08:30','r','مسیر تا شرکت (کتاب آزاد)'],['08:30–10:30','w','کار / تسک‌ها'],['10:30–10:45','h','میان‌وعده'],['10:45–12:00','w','کار / تسک‌ها'],['12:00–12:30','h','ناهار'],['12:30–15:15','w','کار؛ خروج زودتر برای کلاس (نیاز به هماهنگی)'],['15:15–16:00','r','مسیر به دانشگاه + پیش‌تمرین سبک (موز + شیر)'],['16:00–18:00','u','دانشگاه: کلاس ۴'],['18:00–18:10','h','ساندویچ پروتئینی بین کلاس‌ها'],['18:10–20:00','u','دانشگاه: کلاس ۵'],['20:30–21:45','g','باشگاه: بالاتنه B (فقط اگر باشگاه تا ۲۲ باز است)'],['22:15','h','خانه، دوش، شام بعد باشگاه'],['23:15','s','خواب (کمی دیرتر)']];
+T[4]=[['07:45','h','بیدار، آب، صبحانه کامل'],['08:30–09:15','g','پیاده‌روی + شکم و فیله در خانه'],['10:00–12:30','l','بلوک عمیق: بلاکچین/DeFi/لایه ۲ و پروژه'],['12:30–13:30','h','ناهار'],['14:00–15:00','l','کوانتوم: مطالعه و اخبار'],['15:30–19:00','f','خرید، کافه و بیرون با همسر'],['19:30','h','شام'],['20:30–22:00','f','تفریح و بیرون'],['22:00','h','میان‌وعدهٔ قبل خواب'],['22:15–22:50','h','مراقبه، موزیک، نوشتن'],['23:30','s','خواب']];
+T[5]=[['08:00','h','بیدار، صبحانه'],['09:00–10:30','l','مرور اخبار کوانتوم و بلاکچین + کتاب'],['10:30–12:30','f','کارهای خانه و خرید'],['13:00','h','ناهار'],['15:00–19:00','f','کافه، پارک و بیرون با همسر'],['19:30','h','شام'],['20:00–21:30','f','تفریح و خانواده'],['21:30–22:15','l','برنامه‌ریزی هفتهٔ بعد'],['22:15–22:50','h','مراقبه، موزیک، نوشتن'],['23:00','s','خواب']];
+let S={},sel,doc=null;const today=()=>DAYS.find(x=>x.k===K(new Date()))||DAYS[0];sel=today().k;
+const items=d=>T[d.w].map((it,i)=>({id:i,t:it[0],c:it[1],x:it[2]}));
+const pct=d=>{const it=items(d),s=S[d.k]||{};return Math.round(it.filter(i=>s[i.id]).length/it.length*100)};
+function save(){try{localStorage.setItem('azar2',JSON.stringify(S))}catch(e){}if(doc)doc.set({s:JSON.stringify(S)}).catch(()=>{})}
+const gymW={6:1,0:1,2:1,3:1};
+function render(){const day=DAYS.find(x=>x.k===sel),it=items(day),s=S[day.k]||{};
+dt.textContent=FA[day.w]+'، '+day.p+' آذر ۱۴۰۵'+(day.k===today().k?' (امروز)':'');ds.textContent=day.w===4?'شرکت و باشگاه تعطیل':gymW[day.w]?'روز باشگاه':'بدون باشگاه';pf.style.width=pct(day)+'%';
+list.innerHTML=it.map(i=>`<label class="row ${s[i.id]?'done':''}" data-i="${i.id}"><input type="checkbox" class="chk" style="--c:${C[i.c]}" ${s[i.id]?'checked':''}><div style="flex:1"><b>${i.x}</b></div><div class="t">${i.t}</div></label>`).join('');
+document.querySelectorAll('#list .row').forEach(r=>r.querySelector('input').onchange=e=>{(S[day.k]=S[day.k]||{})[r.dataset.i]=e.target.checked;save();render()});
+let h=['ش','ی','د','س','چ','پ','ج'].map(x=>`<div>${x}</div>`).join('');for(let i=0;i<(DAYS[0].w+1)%7;i++)h+='<div></div>';
+DAYS.forEach(d=>h+=`<div class="d ${d.k===sel?'sel':''} ${d.k===today().k?'today':''}" data-k="${d.k}"><span class="ring" style="--p:${pct(d)}"></span>${d.p}</div>`);cal.innerHTML=h;
+document.querySelectorAll('#cal .d').forEach(e=>e.onclick=()=>{sel=e.dataset.k;render();scrollTo({top:0,behavior:'smooth'})});stats()}
+function ring(p,l){const r=34,c=2*Math.PI*r;return `<div class="card"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--bd)" stroke-width="8"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--ac)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="var(--tx)">${p}%</text></svg><div class="note">${l}</div></div>`}
+function stats(){const t=today(),now=new Date(),up=DAYS.filter(d=>d.d<=now||d.k===t.k);const avg=a=>a.length?Math.round(a.reduce((s,d)=>s+pct(d),0)/a.length):0;
+const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));const wk=up.filter(d=>d.d>=ws);
+rings.innerHTML=ring(pct(t),'امروز')+ring(avg(wk),'این هفته')+ring(avg(up),'این ماه');
+const g=wk.filter(d=>gymW[d.w]),dn=g.filter(d=>{const i=items(d).findIndex(x=>x.x.startsWith('باشگاه'));return (S[d.k]||{})[i]}).length;gymw.textContent=dn+' از '+g.length+' جلسهٔ باشگاه تا امروز (از ۴ جلسه در هفته)';
+// bar: current week Sat..Fri
+let b='',W=300,H=120,bw=32;for(let i=0;i<7;i++){const d=new Date(ws);d.setDate(ws.getDate()+i);const e=DAYS.find(x=>x.k===K(d));const p=e?pct(e):0,hh=p*0.8;b+=`<rect x="${i*42+8}" y="${100-hh}" width="${bw}" height="${hh}" rx="4" fill="${e?'var(--ac)':'var(--bd)'}"/><text x="${i*42+24}" y="${96-hh}" text-anchor="middle" font-size="10" fill="var(--dim)">${e?p:''}</text><text x="${i*42+24}" y="114" text-anchor="middle" font-size="10" fill="var(--dim)">${['ش','ی','د','س','چ','پ','ج'][i]}</text>`}
+c1.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="0" y1="100" x2="${W}" y2="100" stroke="var(--bd)"/>${b}</svg>`;
+let pts=up.map((d,i)=>[8+i*(284/29),100-pct(d)*0.8]);
+c2.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="0" y1="100" x2="${W}" y2="100" stroke="var(--bd)"/><line x1="0" y1="20" x2="${W}" y2="20" stroke="var(--bd)" stroke-dasharray="3"/>${pts.length>1?`<polyline fill="none" stroke="var(--w)" stroke-width="2" points="${pts.map(p=>p.join(',')).join(' ')}"/>`:''}${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--w)"/>`).join('')}<text x="4" y="14" font-size="10" fill="var(--dim)">100%</text></svg>`;
+const tot={},dn2={};up.forEach(d=>{const s=S[d.k]||{};items(d).forEach(i=>{tot[i.c]=(tot[i.c]||0)+1;if(s[i.id])dn2[i.c]=(dn2[i.c]||0)+1})});
+c3.innerHTML=Object.keys(CN).filter(k=>tot[k]).map(k=>{const p=Math.round((dn2[k]||0)/tot[k]*100);return `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px"><span style="width:92px;color:var(--dim)">${CN[k]}</span><div style="flex:1;height:10px;background:var(--bd);border-radius:9px;overflow:hidden"><div style="width:${p}%;height:100%;background:${C[k]}"></div></div><span style="width:34px;text-align:left;direction:ltr">${p}%</span></div>`}).join('')||'<span class="note">هنوز داده‌ای نیست</span>'}
+nav.onclick=e=>{const v=e.target.dataset.v;if(!v)return;document.querySelectorAll('.nav button,.v').forEach(x=>x.classList.remove('on'));e.target.classList.add('on');document.getElementById(v).classList.add('on')};
+const mv=n=>{const i=DAYS.findIndex(x=>x.k===sel)+n;if(DAYS[i]){sel=DAYS[i].k;render()}};pv.onclick=()=>mv(-1);nx.onclick=()=>mv(1);td.onclick=()=>{sel=today().k;render()};
+try{S=JSON.parse(localStorage.getItem('azar2')||'{}')}catch(e){S={}}render();
+(async()=>{try{const u=await claude.use('user'),d=await claude.use('db');if(!u||!d)return;const id=await u.id();if(!id)return;doc=d.collection('data/users/'+id).doc('azar2');const sn=await doc.get();if(sn.exists){S=Object.assign({},JSON.parse(sn.data().s||'{}'),S);render()}}catch(e){}})();
+</script></body></html>

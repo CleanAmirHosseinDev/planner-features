@@ -1,0 +1,137 @@
+export interface DBShape {
+  transactions: unknown[]
+  loans: unknown[]
+  goals: unknown[]
+  assets: unknown[]
+  products: unknown[]
+  settings: Record<string, unknown>
+  priceHistory: Record<string, { ts: number; value: number; source: string }[]>
+  planner: Record<string, unknown>
+  snoozed: Record<string, string>
+  version: number
+}
+
+export const EMPTY_DB: DBShape = {
+  transactions: [],
+  loans: [],
+  goals: [],
+  assets: [],
+  products: [],
+  settings: {},
+  priceHistory: {},
+  planner: {},
+  snoozed: {},
+  version: 1
+}
+
+export interface StoragePort {
+  load(): Promise<DBShape>
+  save(db: DBShape): Promise<void>
+  exportJSON(): string
+  importJSON(json: string): Promise<DBShape>
+}
+
+const KEY = 'lifesystem-db'
+const IDB_NAME = 'lifesystem'
+const IDB_STORE = 'kv'
+
+function idbAvailable(): boolean {
+  try {
+    return typeof indexedDB !== 'undefined'
+  } catch {
+    return false
+  }
+}
+
+class IDBStorage implements StoragePort {
+  private dbp: Promise<IDBDatabase> | null = null
+
+  private getDB(): Promise<IDBDatabase> {
+    if (!this.dbp) {
+      this.dbp = new Promise((res, rej) => {
+        const req = indexedDB.open(IDB_NAME, 1)
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+            req.result.createObjectStore(IDB_STORE)
+          }
+        }
+        req.onsuccess = () => res(req.result)
+        req.onerror = () => rej(req.error)
+      })
+    }
+    return this.dbp
+  }
+
+  async load(): Promise<DBShape> {
+    try {
+      const db = await this.getDB()
+      return await new Promise((res, rej) => {
+        const tx = db.transaction(IDB_STORE, 'readonly')
+        const req = tx.objectStore(IDB_STORE).get(KEY)
+        req.onsuccess = () => res(req.result ? { ...EMPTY_DB, ...req.result } : { ...EMPTY_DB })
+        req.onerror = () => rej(req.error)
+      })
+    } catch {
+      return { ...EMPTY_DB }
+    }
+  }
+
+  async save(db: DBShape): Promise<void> {
+    try {
+      const d = await this.getDB()
+      await new Promise<void>((res, rej) => {
+        const tx = d.transaction(IDB_STORE, 'readwrite')
+        tx.objectStore(IDB_STORE).put(JSON.parse(JSON.stringify(db)), KEY)
+        tx.oncomplete = () => res()
+        tx.onerror = () => rej(tx.error)
+      })
+    } catch (e) {
+      console.warn('IDB save failed, falling back to localStorage', e)
+    }
+  }
+
+  exportJSON(): string {
+    return localStorage.getItem(KEY) ?? '{}'
+  }
+
+  async importJSON(json: string): Promise<DBShape> {
+    const parsed = JSON.parse(json)
+    const db: DBShape = { ...EMPTY_DB, ...parsed }
+    await this.save(db)
+    return db
+  }
+}
+
+class LSStorage implements StoragePort {
+  async load(): Promise<DBShape> {
+    try {
+      const raw = localStorage.getItem(KEY)
+      return raw ? { ...EMPTY_DB, ...JSON.parse(raw) } : { ...EMPTY_DB }
+    } catch {
+      return { ...EMPTY_DB }
+    }
+  }
+
+  async save(db: DBShape): Promise<void> {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(db))
+    } catch (e) {
+      console.error('localStorage save failed', e)
+    }
+  }
+
+  exportJSON(): string {
+    return localStorage.getItem(KEY) ?? '{}'
+  }
+
+  async importJSON(json: string): Promise<DBShape> {
+    const parsed = JSON.parse(json)
+    const db: DBShape = { ...EMPTY_DB, ...parsed }
+    await this.save(db)
+    return db
+  }
+}
+
+export function createStorage(): StoragePort {
+  return idbAvailable() ? new IDBStorage() : new LSStorage()
+}
