@@ -1,3 +1,50 @@
+export interface StickyNote {
+  id: string
+  text: string
+  color: string
+  createdAt: string
+}
+
+export interface NotebookEntry {
+  id: string
+  title: string
+  body: string
+  tag: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CreditLoan {
+  bank: string
+  name: string
+  installment: number
+  dayOfMonth: number
+  totalInstallments: number
+  paidInstallments: number
+  balance: number
+  endEstimated?: string
+  isGuarantor?: boolean
+  note?: string
+}
+
+export interface CreditReport {
+  person: 'amir' | 'spouse'
+  source: string
+  parsedAt: string
+  loans: CreditLoan[]
+  guaranties: CreditLoan[]
+  raw: string
+}
+
+export interface DailyItem {
+  id: string
+  title: string
+  category: string
+  time?: string
+  recurring: boolean
+  weekday?: number
+}
+
 export interface DBShape {
   transactions: unknown[]
   loans: unknown[]
@@ -8,6 +55,10 @@ export interface DBShape {
   priceHistory: Record<string, { ts: number; value: number; source: string }[]>
   planner: Record<string, unknown>
   snoozed: Record<string, string>
+  stickyNotes: StickyNote[]
+  notebook: NotebookEntry[]
+  creditReports: CreditReport[]
+  dailyTemplate: DailyItem[]
   version: number
 }
 
@@ -21,6 +72,10 @@ export const EMPTY_DB: DBShape = {
   priceHistory: {},
   planner: {},
   snoozed: {},
+  stickyNotes: [],
+  notebook: [],
+  creditReports: [],
+  dailyTemplate: [],
   version: 1
 }
 

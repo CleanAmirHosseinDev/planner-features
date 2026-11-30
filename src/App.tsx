@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
 import { initDB, useDB } from './store'
 import { ensureSeed } from './init'
+import { useTheme } from './hooks/useTheme'
+import { alertsForDay, type ReminderRule } from './lib/reminderEngine'
+import { todayISO } from './lib/jalali'
 import PlannerView from './views/PlannerView'
 import FinanceView from './views/FinanceView'
 import GoalsView from './views/GoalsView'
 import MarketView from './views/MarketView'
 import AlertsView from './views/AlertsView'
+import NotesView from './views/NotesView'
 import SettingsView from './views/SettingsView'
 
 const TABS = [
@@ -13,6 +17,7 @@ const TABS = [
   { id: 'finance', name: 'مالی', ico: '💰' },
   { id: 'goals', name: 'اهداف', ico: '🎯' },
   { id: 'market', name: 'بازار', ico: '📈' },
+  { id: 'notes', name: 'یادداشت', ico: '📝' },
   { id: 'alerts', name: 'هشدارها', ico: '🔔' },
   { id: 'settings', name: 'تنظیمات', ico: '⚙️' },
 ] as const
@@ -23,10 +28,23 @@ export default function App() {
   const [ready, setReady] = useState(false)
   const [tab, setTab] = useState<Tab>('planner')
   const db = useDB()
+  const [, toggleTheme] = useTheme()
 
   useEffect(() => {
     void initDB().then(() => ensureSeed()).then(() => setReady(true))
   }, [])
+
+  // notification on alerts (if enabled)
+  useEffect(() => {
+    const enabled = (db.settings.notifications as boolean) ?? true
+    if (!enabled || !('Notification' in window) || Notification.permission !== 'granted') return
+    const rules = (db.planner.rules as ReminderRule[]) ?? []
+    const today = todayISO()
+    const fired = alertsForDay(rules, today)
+    for (const a of fired) {
+      new Notification(a.title, { body: a.message })
+    }
+  }, [db.planner, db.settings.notifications])
 
   if (!ready) {
     return <div className="empty"><b>در حال بارگذاری…</b>سیستم زندگی</div>
@@ -34,13 +52,17 @@ export default function App() {
 
   return (
     <>
-      <h1>سیستم زندگی <span className="pill dim">امیر</span></h1>
-      <p className="sub">برنامه‌ریزی روزانه + مالی خانوار + بازار و کالا · داده‌ها محلی و خصوصی</p>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 14px' }}>
+        <h1 style={{ margin: '18px 0 2px' }}>سیستم زندگی</h1>
+        <button className="btn sm" onClick={toggleTheme} title="تغییر تم">🌓</button>
+      </div>
+      <p className="sub">برنامه‌ریزی + مالی + بازار + یادداشت · داده‌ها محلی و خصوصی</p>
       <div className="view on">
         {tab === 'planner' && <PlannerView db={db} />}
         {tab === 'finance' && <FinanceView db={db} />}
         {tab === 'goals' && <GoalsView db={db} />}
         {tab === 'market' && <MarketView db={db} />}
+        {tab === 'notes' && <NotesView db={db} />}
         {tab === 'alerts' && <AlertsView db={db} />}
         {tab === 'settings' && <SettingsView db={db} />}
       </div>

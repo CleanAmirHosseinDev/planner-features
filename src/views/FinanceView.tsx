@@ -1,48 +1,60 @@
 import { useState } from 'react'
-import type { DBShape } from '../ports/storage'
+import type { DBShape, CreditReport } from '../ports/storage'
 import type { Loan, Transaction } from '../types'
-import { fmtRial, fmtMillion } from '../lib/money'
+import { fmtRial, fmtMillion, tomanToRial } from '../lib/money'
 import { todayISO, dateToJalali, formatJalali, toFaDigits } from '../lib/jalali'
 import { buildSchedule, payoffPlan, type PayoffPlan } from '../lib/loanEngine'
 import { monthFlows, dsr, savingsRate } from '../lib/cashflowEngine'
 import { zeroBased } from '../lib/budgetEngine'
+import { parseCreditReport, buildCreditReport, toLoansFromCredit } from '../lib/creditReport'
+import { updateDB, addCreditReport } from '../store'
+import { useFilter, type Col } from '../components/useFilter'
+import { Field } from '../components/Field'
 
-type Sub = 'dash' | 'loans' | 'cashflow' | 'budget' | 'tx'
+type Sub = 'dash' | 'loans' | 'cashflow' | 'budget' | 'tx' | 'credit'
+type Person = 'all' | 'amir' | 'spouse' | 'shared'
 
 export default function FinanceView({ db }: { db: DBShape }) {
   const [sub, setSub] = useState<Sub>('dash')
+  const [person, setPerson] = useState<Person>('all')
   const loans = (db.loans as Loan[]) ?? []
   const txs = (db.transactions as Transaction[]) ?? []
   const [plan, setPlan] = useState<PayoffPlan | null>(null)
-
   const unit = (db.settings.unit as 'toman' | 'rial') ?? 'toman'
+  const inf = (db.settings.inflation as number) ?? 0.8
+
+  const filteredLoans = person === 'all' ? loans : loans.filter(l => l.person === person)
+  const filteredTxs = person === 'all' ? txs : txs.filter(t => t.person === person)
 
   const nav = (
     <div className="nav">
-      {([['dash','خلاصه'],['loans','وام‌ها'],['cashflow','جریان نقدی'],['budget','بودجه'],['tx','تراکنش‌ها']] as [Sub,string][]).map(([s,n]) => (
+      {([['dash','خلاصه'],['loans','وام‌ها'],['cashflow','جریان نقدی'],['budget','بودجه'],['tx','تراکنش‌ها'],['credit','گزارش اعتباری']] as [Sub,string][]).map(([s,n]) => (
         <button key={s} className={sub===s?'on':''} onClick={()=>setSub(s)}>{n}</button>
       ))}
     </div>
   )
 
-  if (sub === 'dash') return (
-    <>
-      {nav}
-      <Dash loans={loans} txs={txs} unit={unit} />
-    </>
+  const personBar = (
+    <div className="filterbar" style={{ margin: '0 14px 10px' }}>
+      <select value={person} onChange={e => setPerson(e.target.value as Person)}>
+        <option value="all">همه</option>
+        <option value="amir">امیر</option>
+        <option value="spouse">همسر</option>
+        <option value="shared">مشترک</option>
+      </select>
+      <span className="note">تفکیک مالی بر اساس فرد</span>
+    </div>
   )
-  if (sub === 'loans') return (
-    <>
-      {nav}
-      <Loans loans={loans} unit={unit} plan={plan} setPlan={setPlan} />
-    </>
-  )
-  if (sub === 'cashflow') return (<>{nav}<Cashflow txs={txs} unit={unit} /></>)
-  if (sub === 'budget') return (<>{nav}<Budget txs={txs} unit={unit} /></>)
-  return (<>{nav}<TxList txs={txs} unit={unit} /></>)
+
+  if (sub === 'dash') return (<>{nav}{personBar}<Dash loans={filteredLoans} txs={filteredTxs} unit={unit} inf={inf} person={person} /></>)
+  if (sub === 'loans') return (<>{nav}{personBar}<Loans loans={filteredLoans} unit={unit} plan={plan} setPlan={setPlan} /></>)
+  if (sub === 'cashflow') return (<>{nav}{personBar}<Cashflow txs={filteredTxs} unit={unit} /></>)
+  if (sub === 'budget') return (<>{nav}{personBar}<Budget txs={filteredTxs} unit={unit} /></>)
+  if (sub === 'credit') return (<>{nav}<CreditReports db={db} /></>)
+  return (<>{nav}{personBar}<TxList txs={filteredTxs} unit={unit} /></>)
 }
 
-function Dash({ loans, txs, unit }: { loans: Loan[]; txs: Transaction[]; unit: 'toman'|'rial' }) {
+function Dash({ loans, txs, unit, inf, person }: { loans: Loan[]; txs: Transaction[]; unit: 'toman'|'rial'; inf: number; person: Person }) {
   const active = loans.filter(l => !l.isGuarantee && l.paidInstallments < l.totalInstallments)
   const monthlyDebt = active.reduce((s, l) => s + l.installment, 0)
   const remaining = active.reduce((s, l) => {
@@ -55,16 +67,24 @@ function Dash({ loans, txs, unit }: { loans: Loan[]; txs: Transaction[]; unit: '
   const exp = flows[0]?.expense ?? 0
   const d = dsr(monthlyDebt, inc)
   const sr = savingsRate(inc, exp)
+  const dsrTarget = 36
   return (
     <>
       <div className="k">
         <div><b>{fmtMillion(remaining, unit)}</b><span>ماندهٔ بدهی ({toFaDigits(active.length)} وام فعال)</span></div>
         <div><b>{fmtRial(monthlyDebt, unit)}</b><span>اقساط ماهانه</span></div>
-        <div><b className={d > 36 ? 'neg' : d > 28 ? 'warn' : 'pos'}>{toFaDigits(d)}٪</b><span>DSR — بدهی/درآمد (مرجع ۲۸/۳۶)</span></div>
+        <div><b className={d > dsrTarget ? 'neg' : d > 28 ? 'warn' : 'pos'}>{toFaDigits(d)}٪</b><span>DSR — بدهی/درآمد (مرجع {toFaDigits(dsrTarget)}٪)</span></div>
         <div><b className={sr >= 0 ? 'pos' : 'neg'}>{toFaDigits(sr)}٪</b><span>نرخ پس‌انداز ماه جاری</span></div>
       </div>
       <div className="card">
-        <h3>جریان نقدی ۳ ماه پیش‌رو</h3>
+        <h3>ارزش واقعی بدهی (تورم {toFaDigits(Math.round(inf*100))}٪)</h3>
+        <p className="note">
+          ارزش امروزیِ کل مانده با تنزیل تورم: <b style={{ color: 'var(--tx)' }}>{fmtMillion(realValue(remaining, 0, inf), unit)}</b>
+          در برابر {fmtMillion(remaining, unit)} اسمی. اقساط ثابت هر سال از نظر ارزش واقعی سبک‌تر می‌شوند؛ اما مشکل اصلی نقدینگی ماهانه است.
+        </p>
+      </div>
+      <div className="card">
+        <h3>جریان نقدی ۳ ماه پیش‌رو ({person === 'all' ? 'همه' : person})</h3>
         <table>
           <tr><th>ماه</th><th>درآمد</th><th>خروجی</th><th>تراز</th></tr>
           {flows.map((f, i) => {
@@ -75,24 +95,48 @@ function Dash({ loans, txs, unit }: { loans: Loan[]; txs: Transaction[]; unit: '
       </div>
       <div className="card">
         <h3>هشدارها</h3>
-        {d > 36 && <div className="row"><span className="sev-critical">●</span><span>DSR بالای ۳۶٪ — ریسک بالای بدهی</span></div>}
+        {d > dsrTarget && <div className="row"><span className="sev-critical">●</span><span>DSR بالای {toFaDigits(dsrTarget)}٪ — ریسک بالای بدهی</span></div>}
         {sr < 0 && <div className="row"><span className="sev-warning">●</span><span>خروجی ماه جاری بیش از درآمد — کسری</span></div>}
-        {d <= 36 && sr >= 0 && <div className="row"><span className="sev-info">●</span><span>وضعیت نرمال</span></div>}
+        {d <= dsrTarget && sr >= 0 && <div className="row"><span className="sev-info">●</span><span>وضعیت نرمال</span></div>}
       </div>
     </>
   )
 }
 
+function realValue(nominal: number, monthsAgo: number, inf: number): number {
+  const mInf = Math.pow(1 + inf, 1 / 12) - 1
+  return Math.round(nominal / Math.pow(1 + mInf, monthsAgo))
+}
+
 function Loans({ loans, unit, plan, setPlan }: { loans: Loan[]; unit: 'toman'|'rial'; plan: PayoffPlan|null; setPlan: (p: PayoffPlan|null)=>void }) {
   const [extra, setExtra] = useState(0)
   const [strat, setStrat] = useState<'avalanche'|'snowball'|'current'>('avalanche')
+  const cols: Col<Loan>[] = [
+    { key: 'name', label: 'نام', value: l => l.name, sortable: true },
+    { key: 'bank', label: 'بانک', value: l => l.bank, sortable: true },
+    { key: 'installment', label: 'قسط', value: l => l.installment, sortable: true, numeric: true },
+    { key: 'day', label: 'روز', value: l => l.dayOfMonth, sortable: true, numeric: true },
+    { key: 'remaining', label: 'مانده', value: l => l.installment * (l.totalInstallments - l.paidInstallments), sortable: true, numeric: true },
+    { key: 'progress', label: 'پیشرفت', value: l => `${l.paidInstallments}/${l.totalInstallments}`, sortable: true },
+    { key: 'end', label: 'تسویه', value: l => l.endEstimated ?? '؟', sortable: true },
+  ]
+  const { q, setQ, sortKey, sortDir, toggleSort, filtered } = useFilter(loans, cols)
   return (
     <>
       <div className="card">
         <h3>وام‌ها</h3>
+        <div className="filterbar">
+          <input type="search" placeholder="جستجو در وام‌ها…" value={q} onChange={e => setQ(e.target.value)} />
+        </div>
         <table>
-          <tr><th>نام</th><th>بانک</th><th>قسط</th><th>روز</th><th>مانده</th><th>پرداخت‌شده</th><th>تسویه</th></tr>
-          {loans.map(l => {
+          <tr>
+            {cols.map(c => (
+              <th key={c.key} onClick={() => c.sortable && toggleSort(c.key)}>
+                {c.label}{sortKey === c.key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
+              </th>
+            ))}
+          </tr>
+          {filtered.map(l => {
             const rem = l.totalInstallments - l.paidInstallments
             const bal = l.installment * rem
             return (
@@ -107,22 +151,24 @@ function Loans({ loans, unit, plan, setPlan }: { loans: Loan[]; unit: 'toman'|'r
               </tr>
             )
           })}
+          {filtered.length === 0 && <tr><td colSpan={7} className="n">موردی یافت نشد</td></tr>}
         </table>
       </div>
       <div className="card">
         <h3>بهینه‌ساز پرداخت (بهمن/گلوله‌برفی)</h3>
-        <label className="f"><span>استراتژی</span>
+        <p className="help">بهمن = نرخ بهرهٔ بالا اول (کمترین سود کل) · گلوله‌برفی = قسط کم اول (انگیزهٔ روانی)</p>
+        <Field label="استراتژی" help="بهمن برای کمترین سود، گلوله‌برفی برای تسویهٔ سریع‌ترین وام">
           <select value={strat} onChange={e => setStrat(e.target.value as typeof strat)}>
-            <option value="avalanche">بهمن (Avalanche) — نرخ بالا اول</option>
-            <option value="snowball">گلوله‌برفی (Snowball) — قسط کم اول</option>
+            <option value="avalanche">بهمن (Avalanche)</option>
+            <option value="snowball">گلوله‌برفی (Snowball)</option>
             <option value="current">جاری (بدون تغییر)</option>
           </select>
-        </label>
-        <label className="f"><span>پرداخت اضافه ماهانه (تومان)</span>
-          <input type="number" value={extra} onChange={e => setExtra(+e.target.value || 0)} />
-        </label>
-        <button className="btn ac" onClick={() => {
-          const p = payoffPlan(loans, strat, extra * 10)
+        </Field>
+        <Field label="پرداخت اضافه ماهانه (تومان)" help="مبلغی که روی اقساط عادی اضافه می‌دهی برای تسویهٔ زودتر">
+          <input type="number" value={extra} onChange={e => setExtra(+e.target.value || 0)} placeholder="مثلا 5000000" />
+        </Field>
+        <button className="btn ac" style={{ marginTop: 8 }} onClick={() => {
+          const p = payoffPlan(loans.filter(l => !l.isGuarantee), strat, tomanToRial(extra))
           setPlan(p)
         }}>محاسبه</button>
         {plan && (
@@ -154,7 +200,7 @@ function Cashflow({ txs, unit }: { txs: Transaction[]; unit: 'toman'|'rial' }) {
           return <tr key={i}><td>{formatJalali(j)}</td><td className="pos">{fmtRial(f.income, unit)}</td><td className="neg">{fmtRial(f.expense, unit)}</td><td className={f.net>=0?'pos':'neg'}>{fmtRial(f.net, unit)}</td><td className={cum>=0?'pos':'neg'}>{fmtRial(cum, unit)}</td></tr>
         })}
       </table>
-      <p className="note" style={{ marginTop: 8 }}>اقساط وام‌ها جداگانه در بخش وام‌ها محاسبه می‌شوند؛ این جدول فقط تراکنش‌های تعریف‌شده را نشان می‌دهد.</p>
+      <p className="note" style={{ marginTop: 8 }}>این جدول تراکنش‌های تعریف‌شده را نشان می‌دهد. اقساط وام‌ها جداگانه در بخش وام‌ها محاسبه می‌شوند.</p>
     </div>
   )
 }
@@ -165,18 +211,18 @@ function Budget({ txs, unit }: { txs: Transaction[]; unit: 'toman'|'rial' }) {
   const income = flows[0]?.income ?? 0
   const byCat: Record<string, number> = {}
   for (const t of txs) {
-    if (t.direction === 'out') byCat[t.category] = (byCat[t.category] ?? 0) + (t.amount / 10)
+    if (t.direction === 'out') byCat[t.category] = (byCat[t.category] ?? 0) + t.amount
   }
   const lines = Object.entries(byCat).map(([c, a]) => ({ category: c, allocated: 0, actual: Math.round(a) }))
   const res = zeroBased(income, lines)
   return (
     <div className="card">
       <h3>بودجهٔ صفرمبنا (YNAB)</h3>
-      <p className="note">اصل: هر ریال باید نقش داشته باشد. درآمد − تخصیص = ۰.</p>
+      <p className="help">اصل: هر ریال باید نقش داشته باشد. درآمد − مجموع تخصیص = ۰. انحراف = خرج بیش از تخصیص.</p>
       <table style={{ marginTop: 8 }}>
         <tr><th>دسته</th><th>تخصیص</th><th>واقعی</th><th>انحراف</th></tr>
         {res.lines.map((l, i) => (
-          <tr key={i}><td>{l.category}</td><td>{l.allocated ? fmtRial(l.allocated, unit) : 'نیاز به ورودی'}</td><td>{fmtRial(l.actual, unit)}</td><td className={l.actual > l.allocated ? 'neg' : ''}>{l.actual > l.allocated ? '+' + fmtRial(l.actual - l.allocated, unit) : '—'}</td></tr>
+          <tr key={i}><td>{l.category}</td><td>{l.allocated ? fmtRial(l.allocated, unit) : <span className="warn">نیاز به ورودی</span>}</td><td>{fmtRial(l.actual, unit)}</td><td className={l.actual > l.allocated ? 'neg' : ''}>{l.actual > l.allocated ? '+' + fmtRial(l.actual - l.allocated, unit) : '—'}</td></tr>
         ))}
       </table>
       <p className="note" style={{ marginTop: 8 }}>مجموع تخصیص: {fmtRial(res.totalAllocated, unit)} · درآمد: {fmtRial(income, unit)} · باقی‌مانده: <b className={res.unallocated < 0 ? 'neg' : 'pos'}>{fmtRial(res.unallocated, unit)}</b></p>
@@ -185,22 +231,117 @@ function Budget({ txs, unit }: { txs: Transaction[]; unit: 'toman'|'rial' }) {
 }
 
 function TxList({ txs, unit }: { txs: Transaction[]; unit: 'toman'|'rial' }) {
+  const cols: Col<Transaction>[] = [
+    { key: 'title', label: 'عنوان', value: t => t.title, sortable: true },
+    { key: 'category', label: 'دسته', value: t => t.category, sortable: true },
+    { key: 'dir', label: 'نوع', value: t => t.direction === 'in' ? 'ورود' : 'خروج', sortable: true },
+    { key: 'amount', label: 'مبلغ', value: t => t.amount, sortable: true, numeric: true },
+    { key: 'recurrence', label: 'تکرار', value: t => t.recurrence, sortable: true },
+    { key: 'person', label: 'فرد', value: t => t.person, sortable: true },
+  ]
+  const { q, setQ, sortKey, sortDir, toggleSort, filtered } = useFilter(txs, cols)
   return (
     <div className="card">
       <h3>تراکنش‌ها ({toFaDigits(txs.length)})</h3>
+      <div className="filterbar">
+        <input type="search" placeholder="جستجو…" value={q} onChange={e => setQ(e.target.value)} />
+      </div>
       <table>
-        <tr><th>عنوان</th><th>دسته</th><th>نوع</th><th>مبلغ</th><th>تکرار</th><th>فرد</th></tr>
-        {txs.map(t => (
+        <tr>
+          {cols.map(c => (
+            <th key={c.key} onClick={() => c.sortable && toggleSort(c.key)}>
+              {c.label}{sortKey === c.key ? (sortDir === 'asc' ? ' ↑' : ' ↓') : ''}
+            </th>
+          ))}
+        </tr>
+        {filtered.map(t => (
           <tr key={t.id}>
             <td>{t.title}</td>
             <td>{t.category}</td>
             <td>{t.direction === 'in' ? 'ورود' : 'خروج'}</td>
-            <td className={t.direction === 'in' ? 'pos' : 'neg'}>{t.amount === 0 ? 'نیاز به ورودی' : fmtRial(t.amount, unit)}</td>
+            <td className={t.direction === 'in' ? 'pos' : 'neg'}>{t.amount === 0 ? <span className="warn">نیاز به ورودی</span> : fmtRial(t.amount, unit)}</td>
             <td>{t.recurrence}</td>
             <td>{t.person}</td>
           </tr>
         ))}
+        {filtered.length === 0 && <tr><td colSpan={6} className="n">موردی یافت نشد</td></tr>}
       </table>
     </div>
+  )
+}
+
+function CreditReports({ db }: { db: DBShape }) {
+  const reports = (db.creditReports as CreditReport[]) ?? []
+  const [person, setPerson] = useState<'amir' | 'spouse'>('spouse')
+  const [text, setText] = useState('')
+  const [warnings, setWarnings] = useState<string[]>([])
+  const [preview, setPreview] = useState<{ loans: number; guaranties: number } | null>(null)
+
+  const onFile = (f: File) => {
+    const reader = new FileReader()
+    reader.onload = () => setText(String(reader.result))
+    reader.readAsText(f)
+  }
+
+  const doParse = () => {
+    const res = parseCreditReport(text, person)
+    setWarnings(res.warnings)
+    setPreview({ loans: res.loans.length, guaranties: res.guaranties.length })
+  }
+
+  const doSave = () => {
+    const r = buildCreditReport(text, person, 'manual-upload')
+    addCreditReport(r)
+    // also add loans to main list
+    const newLoans = toLoansFromCredit(r)
+    const existing = (db.loans as Loan[]) ?? []
+    updateDB({ loans: [...existing, ...newLoans] })
+    setText(''); setPreview(null); setWarnings([])
+  }
+
+  return (
+    <>
+      <div className="card">
+        <h3>گزارش اعتبارسنجی (همسر/امیر)</h3>
+        <p className="help">فایل گزارش اعتباری بانک (TXT/CSV/JSON) یا متن کپی‌شده را وارد کنید. سیستم وام‌ها و ضمانت‌ها را تشخیص می‌دهد و به لیست وام‌ها اضافه می‌کند. شمارهٔ ملی/حساب ذخیره نمی‌شود؛ فقط مبالغ و بانک.</p>
+        <Field label="فرد" help="گزارش به نام کیه؟">
+          <select value={person} onChange={e => setPerson(e.target.value as 'amir'|'spouse')}>
+            <option value="spouse">همسر</option>
+            <option value="amir">امیر</option>
+          </select>
+        </Field>
+        <Field label="فایل گزارش" help="TXT, CSV یا JSON">
+          <input type="file" accept=".txt,.csv,.json" onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = '' }} />
+        </Field>
+        <Field label="یا متن را اینجا بچسبانید" help="اگر فایل ندارید، متن گزارش را کپی کنید">
+          <textarea value={text} onChange={e => setText(e.target.value)} placeholder="متن گزارش اعتباری…" style={{ minHeight: 120 }} />
+        </Field>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <button className="btn" onClick={doParse}>تحلیل پیش‌نمایش</button>
+          <button className="btn ac" onClick={doSave} disabled={!text.trim()}>ذخیره و افزودن به وام‌ها</button>
+        </div>
+        {preview && (
+          <div className="k" style={{ margin: '10px 0 0' }}>
+            <div><b>{toFaDigits(preview.loans)}</b><span>وام تشخیص داده‌شده</span></div>
+            <div><b>{toFaDigits(preview.guaranties)}</b><span>ضمانت/امانت</span></div>
+          </div>
+        )}
+        {warnings.map((w, i) => <p key={i} className="note warn">⚠ {w}</p>)}
+      </div>
+
+      {reports.length > 0 && (
+        <div className="card">
+          <h3>گزارش‌های ذخیره‌شده</h3>
+          {reports.map((r, i) => (
+            <div key={i} className="row">
+              <div style={{ flex: 1 }}>
+                <b>{r.person === 'spouse' ? 'همسر' : 'امیر'}</b>
+                <div className="note">{toFaDigits(r.loans.length)} وام · {toFaDigits(r.guaranties.length)} ضمانت · {r.source}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
   )
 }
