@@ -1,12 +1,13 @@
-import { useState } from 'react'
-import type { DBShape, CreditReport } from '../ports/storage'
+import { useState, useRef } from 'react'
+import type { DBShape, CreditReport, CreditLoan } from '../ports/storage'
 import type { Loan, Transaction } from '../types'
 import { fmtRial, fmtMillion, tomanToRial } from '../lib/money'
 import { todayISO, dateToJalali, formatJalali, toFaDigits } from '../lib/jalali'
 import { buildSchedule, payoffPlan, type PayoffPlan } from '../lib/loanEngine'
 import { monthFlows, dsr, savingsRate } from '../lib/cashflowEngine'
 import { zeroBased } from '../lib/budgetEngine'
-import { parseCreditReport, buildCreditReport, toLoansFromCredit } from '../lib/creditReport'
+import { parseCreditReport, buildCreditReport, toLoansFromCredit, parseExcel } from '../lib/creditReport'
+import { extractPdfText } from '../lib/gymEngine'
 import { updateDB, addCreditReport } from '../store'
 import { useFilter, type Col } from '../components/useFilter'
 import { Field } from '../components/Field'
@@ -270,63 +271,103 @@ function TxList({ txs, unit }: { txs: Transaction[]; unit: 'toman'|'rial' }) {
   )
 }
 
+interface PreviewRow { bank: string; name: string; inst: number; day: number; total: number; paid: number; bal: number; end?: string }
+function previewFrom(res: { loans: CreditLoan[]; guaranties: CreditLoan[] }): PreviewRow[] {
+  const all = [...res.loans, ...res.guaranties]
+  return all.map(l => ({ bank: l.bank, name: l.name, inst: l.installment, day: l.dayOfMonth, total: l.totalInstallments, paid: l.paidInstallments, bal: l.balance, end: l.endEstimated }))
+}
+
 function CreditReports({ db }: { db: DBShape }) {
   const reports = (db.creditReports as CreditReport[]) ?? []
   const [person, setPerson] = useState<'amir' | 'spouse'>('spouse')
   const [text, setText] = useState('')
+  const [fileName, setFileName] = useState('')
+  const [busy, setBusy] = useState(false)
   const [warnings, setWarnings] = useState<string[]>([])
-  const [preview, setPreview] = useState<{ loans: number; guaranties: number } | null>(null)
+  const [preview, setPreview] = useState<PreviewRow[] | null>(null)
+  const fileRef = useRef<HTMLInputElement>(null)
 
-  const onFile = (f: File) => {
-    const reader = new FileReader()
-    reader.onload = () => setText(String(reader.result))
-    reader.readAsText(f)
+  const onFile = async (f: File) => {
+    setBusy(true); setFileName(f.name)
+    try {
+      let t = ''
+      if (f.name.toLowerCase().endsWith('.pdf')) t = await extractPdfText(f)
+      else if (/\.(xlsx|xls|csv)$/i.test(f.name)) t = await parseExcel(f)
+      else {
+        const reader = new FileReader()
+        t = await new Promise<string>(res => { reader.onload = () => res(String(reader.result)); reader.readAsText(f) })
+      }
+      setText(t)
+      if (!t.trim()) alert('متن قابل‌استخراجی از فایل پیدا نشد (برای PDF فقط نمونه‌های دیجیتال، نه اسکن).')
+    } catch (e) {
+      alert('خواندن فایل ناموفق بود: ' + String(e))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const doParse = () => {
     const res = parseCreditReport(text, person)
     setWarnings(res.warnings)
-    setPreview({ loans: res.loans.length, guaranties: res.guaranties.length })
+    setPreview(previewFrom(res))
   }
 
   const doSave = () => {
-    const r = buildCreditReport(text, person, 'manual-upload')
+    const r = buildCreditReport(text, person, 'manual-upload', fileName || undefined)
     addCreditReport(r)
-    // also add loans to main list
     const newLoans = toLoansFromCredit(r)
     const existing = (db.loans as Loan[]) ?? []
     updateDB({ loans: [...existing, ...newLoans] })
-    setText(''); setPreview(null); setWarnings([])
+    setText(''); setPreview(null); setWarnings([]); setFileName('')
   }
 
   return (
     <>
       <div className="card">
         <h3>گزارش اعتبارسنجی (همسر/امیر)</h3>
-        <p className="help">فایل گزارش اعتباری بانک (TXT/CSV/JSON) یا متن کپی‌شده را وارد کنید. سیستم وام‌ها و ضمانت‌ها را تشخیص می‌دهد و به لیست وام‌ها اضافه می‌کند. شمارهٔ ملی/حساب ذخیره نمی‌شود؛ فقط مبالغ و بانک.</p>
+        <p className="help">فایل گزارش اعتباری بانک را آپلود کن (PDF / Excel / CSV / TXT / JSON) یا متنش را بچسبان. سیستم وام‌ها، ضمانت‌ها، قسط، روز سررسات و بانک را تشخیص می‌دهد و به لیست وام‌ها اضافه می‌کند. شمارهٔ ملی/حساب ذخیره نمی‌شود؛ فقط مبالغ و بانک.</p>
         <Field label="فرد" help="گزارش به نام کیه؟">
           <select value={person} onChange={e => setPerson(e.target.value as 'amir'|'spouse')}>
             <option value="spouse">همسر</option>
             <option value="amir">امیر</option>
           </select>
         </Field>
-        <Field label="فایل گزارش" help="TXT, CSV یا JSON">
-          <input type="file" accept=".txt,.csv,.json" onChange={e => { const f = e.target.files?.[0]; if (f) onFile(f); e.target.value = '' }} />
+        <Field label="فایل گزارش" help="PDF، Excel (xlsx/xls)، CSV، TXT یا JSON">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn" onClick={() => fileRef.current?.click()} disabled={busy}>{busy ? 'در حال خواندن…' : '📄 انتخاب فایل'}</button>
+            {fileName && <span className="note">{fileName}</span>}
+            <input ref={fileRef} type="file" accept=".pdf,.xlsx,.xls,.csv,.txt,.json" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) void onFile(f); e.target.value = '' }} />
+          </div>
         </Field>
         <Field label="یا متن را اینجا بچسبانید" help="اگر فایل ندارید، متن گزارش را کپی کنید">
           <textarea value={text} onChange={e => setText(e.target.value)} placeholder="متن گزارش اعتباری…" style={{ minHeight: 120 }} />
         </Field>
         <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-          <button className="btn" onClick={doParse}>تحلیل پیش‌نمایش</button>
+          <button className="btn" onClick={doParse} disabled={!text.trim()}>تحلیل پیش‌نمایش</button>
           <button className="btn ac" onClick={doSave} disabled={!text.trim()}>ذخیره و افزودن به وام‌ها</button>
         </div>
-        {preview && (
-          <div className="k" style={{ margin: '10px 0 0' }}>
-            <div><b>{toFaDigits(preview.loans)}</b><span>وام تشخیص داده‌شده</span></div>
-            <div><b>{toFaDigits(preview.guaranties)}</b><span>ضمانت/امانت</span></div>
+        {warnings.map((w, i) => <p key={i} className="note warn">⚠ {w}</p>)}
+        {preview && preview.length > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <div className="k">
+              <div><b>{toFaDigits(preview.filter(p => p.bal > 0).length)}</b><span>ردیف با مانده</span></div>
+              <div><b>{toFaDigits(preview.reduce((s, p) => s + p.inst, 0))}</b><span>جمع قسط ماهانه</span></div>
+            </div>
+            <table>
+              <tr><th>بانک</th><th>عنوان</th><th>قسط</th><th>روز</th><th>کل اقساط</th><th>پرداخت‌شده</th><th>مانده</th><th>پایان</th></tr>
+              {preview.map((p, i) => (
+                <tr key={i}>
+                  <td>{p.bank || '—'}</td><td className="n">{p.name}</td>
+                  <td className="mono">{fmtMillion(p.inst)}</td><td className="mono">{p.day ? toFaDigits(p.day) : '—'}</td>
+                  <td className="mono">{p.total ? toFaDigits(p.total) : '—'}</td><td className="mono">{p.paid ? toFaDigits(p.paid) : '—'}</td>
+                  <td className="mono">{fmtMillion(p.bal)}</td><td className="n">{p.end || '—'}</td>
+                </tr>
+              ))}
+            </table>
+            <p className="help" style={{ marginTop: 6 }}>این پیش‌نمایش است؛ با «ذخیره و افزودن به وام‌ها» به لیست وام‌ها اضافه می‌شود.</p>
           </div>
         )}
-        {warnings.map((w, i) => <p key={i} className="note warn">⚠ {w}</p>)}
+        {preview && preview.length === 0 && <p className="note warn">⚠ چیزی تشخیص داده نشد؛ فرمت را بررسی کن یا مبالغ را دستی وارد کن.</p>}
       </div>
 
       {reports.length > 0 && (
@@ -336,7 +377,7 @@ function CreditReports({ db }: { db: DBShape }) {
             <div key={i} className="row">
               <div style={{ flex: 1 }}>
                 <b>{r.person === 'spouse' ? 'همسر' : 'امیر'}</b>
-                <div className="note">{toFaDigits(r.loans.length)} وام · {toFaDigits(r.guaranties.length)} ضمانت · {r.source}</div>
+                <div className="note">{toFaDigits(r.loans.length)} وام · {toFaDigits(r.guaranties.length)} ضمانت · {r.parsedAt}{r.fileName ? ` · ${r.fileName}` : ''}</div>
               </div>
             </div>
           ))}

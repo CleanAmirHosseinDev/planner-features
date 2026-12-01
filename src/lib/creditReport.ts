@@ -164,8 +164,21 @@ function fromTextLine(line: string): CreditLoan | null {
   }
 }
 
+// Read an .xlsx/.xls/.csv file in the browser and return its first sheet as TSV
+// (so the existing CSV branch of parseCreditReport can consume it).
+export async function parseExcel(file: File): Promise<string> {
+  const mod = await import('xlsx')
+  const XLSX = (mod as { default?: typeof import('xlsx') }).default ?? (mod as typeof import('xlsx'))
+  const buf = await file.arrayBuffer()
+  const wb = XLSX.read(buf, { type: 'array' })
+  const first = wb.SheetNames[0]
+  if (!first) return ''
+  const ws = wb.Sheets[first]
+  return XLSX.utils.sheet_to_csv(ws)
+}
+
 export function buildCreditReport(
-  text: string, person: 'amir' | 'spouse', source: string
+  text: string, person: 'amir' | 'spouse', source: string, fileName?: string
 ): CreditReport {
   const { loans, guaranties } = parseCreditReport(text, person)
   return {
@@ -174,7 +187,8 @@ export function buildCreditReport(
     parsedAt: new Date().toISOString().slice(0, 10),
     loans,
     guaranties,
-    raw: text
+    raw: text,
+    fileName
   }
 }
 

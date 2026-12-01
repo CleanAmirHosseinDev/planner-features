@@ -37,6 +37,7 @@ export interface CreditReport {
   loans: CreditLoan[]
   guaranties: CreditLoan[]
   raw: string
+  fileName?: string
 }
 
 export interface DailyItem {
