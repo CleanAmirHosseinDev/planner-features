@@ -1,5 +1,5 @@
-import type { GymData, GymTest, GymSettings } from '../types'
-export type { GymData, GymTest, GymSettings }
+import type { GymData, GymTest, GymSettings, Account, HouseholdConfig } from '../types'
+export type { GymData, GymTest, GymSettings, Account, HouseholdConfig }
 
 export interface StickyNote {
   id: string
@@ -66,7 +66,18 @@ export interface DBShape {
   gym: GymData
   gymTest: GymTest[]
   gymSettings: GymSettings
+  accounts: Account[]
+  household: HouseholdConfig
   version: number
+}
+
+export const DEFAULT_HOUSEHOLD: HouseholdConfig = {
+  mode: 'hybrid',
+  members: [
+    { id: 'amir', name: 'امیر', incomeMonthly: 0 },
+    { id: 'spouse', name: 'همسر', incomeMonthly: 0 }
+  ],
+  splitMethod: 'income-proportional'
 }
 
 export const EMPTY_GYM: GymData = {
@@ -95,6 +106,8 @@ export const EMPTY_DB: DBShape = {
   gym: EMPTY_GYM,
   gymTest: [],
   gymSettings: {},
+  accounts: [],
+  household: DEFAULT_HOUSEHOLD,
   version: 1
 }
 

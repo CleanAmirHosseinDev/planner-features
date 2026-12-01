@@ -260,29 +260,41 @@ export interface TestRef {
   hi: number
   critical?: boolean
 }
-// adult-male reference ranges (typical lab). For AAS monitoring the key ones are flagged.
+// adult-male reference ranges (typical Iranian-lab abbreviations).
+// For AAS monitoring the key ones (liver, Hct, lipids) are flagged.
 export const BLOOD_REFS: TestRef[] = [
-  { name: 'AST', fa: 'آست (کبد)', unit: 'U/L', lo: 10, hi: 40, critical: true },
-  { name: 'ALT', fa: 'آلت (کبد)', unit: 'U/L', lo: 7, hi: 56, critical: true },
+  { name: 'SGOT', fa: 'آست / SGOT (کبد)', unit: 'U/L', lo: 0, hi: 37, critical: true },
+  { name: 'AST', fa: 'آست / AST (کبد)', unit: 'U/L', lo: 10, hi: 40, critical: true },
+  { name: 'SGPT', fa: 'آلت / SGPT (کبد)', unit: 'U/L', lo: 0, hi: 41, critical: true },
+  { name: 'ALT', fa: 'آلت / ALT (کبد)', unit: 'U/L', lo: 7, hi: 56, critical: true },
   { name: 'GGT', fa: 'GGT (کبد)', unit: 'U/L', lo: 9, hi: 48, critical: true },
+  { name: 'Hct', fa: 'هماتوکریت', unit: '%', lo: 41, hi: 51, critical: true },
   { name: 'Hematocrit', fa: 'هماتوکریت', unit: '%', lo: 38.8, hi: 49.7, critical: true },
+  { name: 'Hb', fa: 'هموگلوبین', unit: 'g/dL', lo: 13.5, hi: 17.5, critical: true },
   { name: 'Hemoglobin', fa: 'هموگلوبین', unit: 'g/dL', lo: 13.5, hi: 17.5, critical: true },
   { name: 'Testosterone', fa: 'تستوسترون', unit: 'ng/dL', lo: 270, hi: 1070 },
-  { name: 'Total Cholesterol', fa: 'کلسترول کل', unit: 'mg/dL', lo: 125, hi: 200, critical: true },
-  { name: 'LDL', fa: 'LDL (کلسترول بد)', unit: 'mg/dL', lo: 0, hi: 100, critical: true },
-  { name: 'HDL', fa: 'HDL (کلسترول خوب)', unit: 'mg/dL', lo: 40, hi: 60 },
+  { name: 'Cholesterol', fa: 'کلسترول کل', unit: 'mg/dL', lo: 125, hi: 200, critical: true },
+  { name: 'LDL', fa: 'LDL (کلسترول بد)', unit: 'mg/dL', lo: 0, hi: 130, critical: true },
+  { name: 'HDL', fa: 'HDL (کلسترول خوب)', unit: 'mg/dL', lo: 35, hi: 200 },
+  { name: 'TG', fa: 'تری‌گلیسرید', unit: 'mg/dL', lo: 0, hi: 150, critical: true },
   { name: 'Triglycerides', fa: 'تری‌گلیسرید', unit: 'mg/dL', lo: 0, hi: 150, critical: true },
   { name: 'Cortisol', fa: 'کورتیزول', unit: 'ug/dL', lo: 6, hi: 18.4 },
   { name: 'Estradiol', fa: 'استرادیول', unit: 'pg/mL', lo: 11, hi: 44 },
   { name: 'PSA', fa: 'PSA', unit: 'ng/mL', lo: 0, hi: 4.0 },
-  { name: 'TSH', fa: 'TSH', unit: 'mIU/L', lo: 0.4, hi: 4.0 },
-  { name: 'Creatinine', fa: 'کراتینین', unit: 'mg/dL', lo: 0.7, hi: 1.3 },
-  { name: 'Glucose', fa: 'قند خون ناشتا', unit: 'mg/dL', lo: 70, hi: 100 },
-  { name: 'Uric Acid', fa: 'اسید اوریک', unit: 'mg/dL', lo: 3.4, hi: 7.0 }
+  { name: 'TSH', fa: 'TSH', unit: 'mIU/L', lo: 0.4, hi: 4.5 },
+  { name: 'Creatinine', fa: 'کراتینین', unit: 'mg/dL', lo: 0.6, hi: 1.4 },
+  { name: 'FBS', fa: 'قند خون ناشتا (FBS)', unit: 'mg/dL', lo: 70, hi: 115 },
+  { name: 'Glucose', fa: 'قند خون', unit: 'mg/dL', lo: 70, hi: 100 },
+  { name: 'HbA1C', fa: 'HbA1c', unit: '%', lo: 4, hi: 5.6 },
+  { name: 'Uric Acid', fa: 'اسید اوریک', unit: 'mg/dL', lo: 3.4, hi: 7.0 },
+  { name: 'Urea', fa: 'اوره', unit: 'mg/dL', lo: 19, hi: 44 },
+  { name: 'Ca', fa: 'کلسیم', unit: 'mg/dL', lo: 8.6, hi: 10.3 },
+  { name: 'Vit D3', fa: 'ویتامین D', unit: 'ng/mL', lo: 30, hi: 100 },
+  { name: 'D3', fa: 'ویتامین D', unit: 'ng/mL', lo: 30, hi: 100 }
 ]
 export const URINE_REFS: TestRef[] = [
   { name: 'Protein', fa: 'پروتئین ادرار', unit: 'mg/dL', lo: 0, hi: 20, critical: true },
-  { name: 'Specific Gravity', fa: 'وزن مخصوص ادرار', unit: '', lo: 1.003, hi: 1.03 }
+  { name: 'Glucose', fa: 'قند ادرار', unit: '', lo: 0, hi: 0, critical: true }
 ]
 
 export interface TestFlag {
@@ -356,20 +368,24 @@ export async function extractPdfText(file: File): Promise<string> {
   return text
 }
 
-// parse extracted PDF text into numeric test items (best-effort, works on digital PDFs)
+// parse extracted PDF text into numeric test items (best-effort, works on digital PDFs).
+// Handles lab layout:  "NAME  VALUE  RANGE  UNIT". Names may be prefixed (LDL-c, HDL-c)
+// or followed by a "*" flag; we capture the first number after the name token.
 export function parseBloodTestText(text: string): { name: string; value: number; unit?: string }[] {
-  const known = [...BLOOD_REFS, ...URINE_REFS]
   const norm = text.replace(/[،٬]/g, ',')
   const out: { name: string; value: number; unit?: string }[] = []
-  for (const r of known) {
-    // match: "AST ... 35 U/L" or "AST 35" within ~40 chars after the name
-    const idx = norm.search(new RegExp('\\b' + r.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i'))
-    if (idx < 0) continue
-    const window = norm.slice(idx, idx + 60)
-    const m = window.match(/[-+]?\d+(?:[.,]\d+)?/)
+  const seen = new Set<string>()
+  for (const r of [...BLOOD_REFS, ...URINE_REFS]) {
+    const esc = r.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    // left boundary, optional -c suffix (LDL-c), optional * flag, then the number
+    const re = new RegExp('(^|[^A-Za-z0-9])' + esc + '(?:-c)?\\*?\\s*([+-]?\\d+(?:\\.\\d+)?)', 'i')
+    const m = re.exec(norm)
     if (!m) continue
-    const value = parseFloat(m[0].replace(',', '.'))
-    if (Number.isFinite(value)) out.push({ name: r.name, value, unit: r.unit || undefined })
+    const value = parseFloat(m[2])
+    if (!Number.isFinite(value) || value <= 0) continue
+    if (seen.has(r.name)) continue
+    seen.add(r.name)
+    out.push({ name: r.name, value, unit: r.unit || undefined })
   }
   return out
 }

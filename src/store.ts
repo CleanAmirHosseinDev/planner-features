@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import type { DBShape, StickyNote, NotebookEntry, CreditReport, DailyItem, GymData } from './ports/storage'
-import type { SessionRecord } from './types'
-import { createStorage, EMPTY_DB, EMPTY_GYM } from './ports/storage'
+import type { DBShape, StickyNote, NotebookEntry, CreditReport, DailyItem, GymData, HouseholdConfig } from './ports/storage'
+import type { SessionRecord, Account, Transaction, Loan, Goal, Asset } from './types'
+import { createStorage, EMPTY_DB, EMPTY_GYM, DEFAULT_HOUSEHOLD } from './ports/storage'
 
 const storage = createStorage()
 let db: DBShape = { ...EMPTY_DB }
@@ -26,10 +26,34 @@ function normGym(g: unknown): GymData {
   }
 }
 
+function isHousehold(x: unknown): x is HouseholdConfig {
+  return !!x && typeof x === 'object'
+}
+function normHousehold(h: unknown): HouseholdConfig {
+  const base: HouseholdConfig = isHousehold(h) ? h : DEFAULT_HOUSEHOLD
+  return {
+    ...DEFAULT_HOUSEHOLD,
+    ...base,
+    members: (base.members && base.members.length ? base.members : DEFAULT_HOUSEHOLD.members).map(m => ({
+      ...DEFAULT_HOUSEHOLD.members[0],
+      ...m,
+      incomeMonthly: m.incomeMonthly ?? 0
+    }))
+  }
+}
+
 export async function initDB(): Promise<DBShape> {
   if (!loaded) {
     const raw = await storage.load()
-    db = { ...EMPTY_DB, ...raw, gym: normGym(raw.gym), gymTest: raw.gymTest ?? [], gymSettings: raw.gymSettings ?? {} }
+    db = {
+      ...EMPTY_DB,
+      ...raw,
+      gym: normGym(raw.gym),
+      gymTest: raw.gymTest ?? [],
+      gymSettings: raw.gymSettings ?? {},
+      accounts: raw.accounts ?? [],
+      household: normHousehold(raw.household)
+    }
     loaded = true
   }
   return db
@@ -44,7 +68,14 @@ export function getDB(): DBShape {
 }
 
 export function setDB(next: DBShape) {
-  db = { ...next, gym: normGym(next.gym), gymTest: next.gymTest ?? [], gymSettings: next.gymSettings ?? {} }
+  db = {
+    ...next,
+    gym: normGym(next.gym),
+    gymTest: next.gymTest ?? [],
+    gymSettings: next.gymSettings ?? {},
+    accounts: next.accounts ?? [],
+    household: normHousehold(next.household)
+  }
   void storage.save(db)
   emit()
 }
@@ -109,12 +140,50 @@ export function removeDailyItem(id: string) {
 export function updateGym(patch: Partial<GymData>) {
   updateDB({ gym: { ...db.gym, ...patch } })
 }
-export function patchSession(day: string,   fn: (r: SessionRecord) => void) {
+export function patchSession(day: string, fn: (r: SessionRecord) => void) {
   const rec = db.gym.sessions[day]
   if (!rec) return
   fn(rec)
   updateDB({ gym: { ...db.gym, sessions: { ...db.gym.sessions, [day]: rec } } })
 }
+
+// ---- finance updaters (transactions / loans / goals / assets / accounts / household) ----
+function txs(): Transaction[] { return (db.transactions as Transaction[]) ?? [] }
+function loans(): Loan[] { return (db.loans as Loan[]) ?? [] }
+function goals(): Goal[] { return (db.goals as Goal[]) ?? [] }
+function assets(): Asset[] { return (db.assets as Asset[]) ?? [] }
+
+export function addTransaction(t: Transaction) { updateDB({ transactions: [t, ...txs()] }) }
+export function updateTransaction(id: string, patch: Partial<Transaction>) {
+  updateDB({ transactions: txs().map(t => t.id === id ? { ...t, ...patch } : t) })
+}
+export function removeTransaction(id: string) { updateDB({ transactions: txs().filter(t => t.id !== id) }) }
+
+export function addLoan(l: Loan) { updateDB({ loans: [l, ...loans()] }) }
+export function updateLoan(id: string, patch: Partial<Loan>) {
+  updateDB({ loans: loans().map(l => l.id === id ? { ...l, ...patch } : l) })
+}
+export function removeLoan(id: string) { updateDB({ loans: loans().filter(l => l.id !== id) }) }
+
+export function addGoal(g: Goal) { updateDB({ goals: [g, ...goals()] }) }
+export function updateGoal(id: string, patch: Partial<Goal>) {
+  updateDB({ goals: goals().map(g => g.id === id ? { ...g, ...patch } : g) })
+}
+export function removeGoal(id: string) { updateDB({ goals: goals().filter(g => g.id !== id) }) }
+
+export function addAsset(a: Asset) { updateDB({ assets: [a, ...assets()] }) }
+export function updateAsset(id: string, patch: Partial<Asset>) {
+  updateDB({ assets: assets().map(a => a.id === id ? { ...a, ...patch } : a) })
+}
+export function removeAsset(id: string) { updateDB({ assets: assets().filter(a => a.id !== id) }) }
+
+export function addAccount(a: Account) { updateDB({ accounts: [...(db.accounts ?? []), a] }) }
+export function updateAccount(id: string, patch: Partial<Account>) {
+  updateDB({ accounts: (db.accounts ?? []).map(a => a.id === id ? { ...a, ...patch } : a) })
+}
+export function removeAccount(id: string) { updateDB({ accounts: (db.accounts ?? []).filter(a => a.id !== id) }) }
+
+export function setHousehold(h: HouseholdConfig) { updateDB({ household: h }) }
 
 export function exportJSON(): string {
   return JSON.stringify(db, null, 2)

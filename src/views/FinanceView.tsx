@@ -1,23 +1,26 @@
 import { useState, useRef } from 'react'
 import type { DBShape, CreditReport, CreditLoan } from '../ports/storage'
-import type { Loan, Transaction } from '../types'
+import type { Loan, Transaction, Asset, Account, Person } from '../types'
 import { fmtRial, fmtMillion, tomanToRial } from '../lib/money'
-import { todayISO, dateToJalali, formatJalali, toFaDigits } from '../lib/jalali'
-import { buildSchedule, payoffPlan, type PayoffPlan } from '../lib/loanEngine'
-import { monthFlows, dsr, savingsRate } from '../lib/cashflowEngine'
+import { todayISO, dateToJalali, formatJalali, toFaDigits, currentMonthIndex, MONTHS_FA, jalaliMonthDays, jalaliWeekday } from '../lib/jalali'
+import { miToISO, txsInMonth, dashboard } from '../lib/dashboardEngine'
+import { payoffPlan, type PayoffPlan } from '../lib/loanEngine'
+import { monthFlows } from '../lib/cashflowEngine'
 import { zeroBased } from '../lib/budgetEngine'
 import { parseCreditReport, buildCreditReport, toLoansFromCredit, parseExcel } from '../lib/creditReport'
 import { extractPdfText } from '../lib/gymEngine'
-import { updateDB, addCreditReport } from '../store'
+import { members, splitShared, memberMonthReport, sharedPoolStatus } from '../lib/householdEngine'
+import { exportMonthlyReport, exportRows, txRow } from '../lib/excelExport'
+import { updateDB, addCreditReport, addAsset, addAccount, updateAccount, removeAccount, updateAsset, removeAsset, setHousehold } from '../store'
 import { useFilter, type Col } from '../components/useFilter'
 import { Field } from '../components/Field'
 
-type Sub = 'dash' | 'loans' | 'cashflow' | 'budget' | 'tx' | 'credit'
-type Person = 'all' | 'amir' | 'spouse' | 'shared'
+type Sub = 'dash' | 'accounts' | 'household' | 'loans' | 'assets' | 'calendar' | 'budget' | 'tx' | 'report' | 'credit'
+type PersonFilter = 'all' | 'amir' | 'spouse' | 'shared'
 
 export default function FinanceView({ db }: { db: DBShape }) {
   const [sub, setSub] = useState<Sub>('dash')
-  const [person, setPerson] = useState<Person>('all')
+  const [person, setPerson] = useState<PersonFilter>('all')
   const loans = (db.loans as Loan[]) ?? []
   const txs = (db.transactions as Transaction[]) ?? []
   const [plan, setPlan] = useState<PayoffPlan | null>(null)
@@ -29,7 +32,7 @@ export default function FinanceView({ db }: { db: DBShape }) {
 
   const nav = (
     <div className="nav">
-      {([['dash','خلاصه'],['loans','وام‌ها'],['cashflow','جریان نقدی'],['budget','بودجه'],['tx','تراکنش‌ها'],['credit','گزارش اعتباری']] as [Sub,string][]).map(([s,n]) => (
+      {([['dash','داشبورد'],['accounts','حساب‌ها'],['household','زوج'],['loans','وام‌ها'],['assets','دارایی‌ها'],['calendar','تقویم'],['budget','بودجه'],['tx','تراکنش‌ها'],['report','گزارش'],['credit','گزارش اعتباری']] as [Sub,string][]).map(([s,n]) => (
         <button key={s} className={sub===s?'on':''} onClick={()=>setSub(s)}>{n}</button>
       ))}
     </div>
@@ -37,7 +40,7 @@ export default function FinanceView({ db }: { db: DBShape }) {
 
   const personBar = (
     <div className="filterbar" style={{ margin: '0 14px 10px' }}>
-      <select value={person} onChange={e => setPerson(e.target.value as Person)}>
+      <select value={person} onChange={e => setPerson(e.target.value as PersonFilter)}>
         <option value="all">همه</option>
         <option value="amir">امیر</option>
         <option value="spouse">همسر</option>
@@ -47,66 +50,81 @@ export default function FinanceView({ db }: { db: DBShape }) {
     </div>
   )
 
-  if (sub === 'dash') return (<>{nav}{personBar}<Dash loans={filteredLoans} txs={filteredTxs} unit={unit} inf={inf} person={person} /></>)
+  const mi = currentMonthIndex()
+  if (sub === 'dash') return (<>{nav}{personBar}<Dash db={db} unit={unit} inf={inf} person={person} /></>)
+  if (sub === 'accounts') return (<>{nav}<Accounts db={db} unit={unit} /></>)
+  if (sub === 'household') return (<>{nav}<Household db={db} unit={unit} mi={mi} /></>)
   if (sub === 'loans') return (<>{nav}{personBar}<Loans loans={filteredLoans} unit={unit} plan={plan} setPlan={setPlan} /></>)
-  if (sub === 'cashflow') return (<>{nav}{personBar}<Cashflow txs={filteredTxs} unit={unit} /></>)
+  if (sub === 'assets') return (<>{nav}{personBar}<Assets db={db} unit={unit} /></>)
+  if (sub === 'calendar') return (<>{nav}{personBar}<Calendar loans={filteredLoans} txs={filteredTxs} mi={mi} /></>)
   if (sub === 'budget') return (<>{nav}{personBar}<Budget txs={filteredTxs} unit={unit} /></>)
+  if (sub === 'report') return (<>{nav}{personBar}<Report db={db} unit={unit} mi={mi} /></>)
   if (sub === 'credit') return (<>{nav}<CreditReports db={db} /></>)
   return (<>{nav}{personBar}<TxList txs={filteredTxs} unit={unit} /></>)
 }
 
-function Dash({ loans, txs, unit, inf, person }: { loans: Loan[]; txs: Transaction[]; unit: 'toman'|'rial'; inf: number; person: Person }) {
-  const active = loans.filter(l => !l.isGuarantee && l.paidInstallments < l.totalInstallments)
-  const monthlyDebt = active.reduce((s, l) => s + l.installment, 0)
-  const remaining = active.reduce((s, l) => {
-    const sch = buildSchedule(l)
-    return s + sch.rows.slice(l.paidInstallments).reduce((a, r) => a + r.installment, 0)
-  }, 0)
-  const mi = (() => { const j = dateToJalali(todayISO()); return (j.year - 1400) * 12 + (j.month - 1) })()
+function Dash({ db, unit, inf, person }: { db: DBShape; unit: 'toman'|'rial'; inf: number; person: PersonFilter }) {
+  const txs = (db.transactions as Transaction[]) ?? []
+  const loans = (db.loans as Loan[]) ?? []
+  const assets = (db.assets as Asset[]) ?? []
+  const accounts = db.accounts ?? []
+  const mi = currentMonthIndex()
+  const j = dateToJalali(todayISO())
+  const d = dashboard(txs, loans, assets, accounts, mi)
+  const monthlyDebt = loans.filter(l => !l.isGuarantee && l.paidInstallments < l.totalInstallments).reduce((s, l) => s + l.installment, 0)
+  const dsrVal = d.income > 0 ? Math.round(monthlyDebt / d.income * 100) : 0
   const flows = monthFlows(txs, mi, 3)
-  const inc = flows[0]?.income ?? 0
-  const exp = flows[0]?.expense ?? 0
-  const d = dsr(monthlyDebt, inc)
-  const sr = savingsRate(inc, exp)
-  const dsrTarget = 36
+  const personLabel = person === 'all' ? 'همه' : person === 'amir' ? 'امیر' : 'همسر'
   return (
     <>
-      <div className="k">
-        <div><b>{fmtMillion(remaining, unit)}</b><span>ماندهٔ بدهی ({toFaDigits(active.length)} وام فعال)</span></div>
-        <div><b>{fmtRial(monthlyDebt, unit)}</b><span>اقساط ماهانه</span></div>
-        <div><b className={d > dsrTarget ? 'neg' : d > 28 ? 'warn' : 'pos'}>{toFaDigits(d)}٪</b><span>DSR — بدهی/درآمد (مرجع {toFaDigits(dsrTarget)}٪)</span></div>
-        <div><b className={sr >= 0 ? 'pos' : 'neg'}>{toFaDigits(sr)}٪</b><span>نرخ پس‌انداز ماه جاری</span></div>
-      </div>
       <div className="card">
-        <h3>ارزش واقعی بدهی (تورم {toFaDigits(Math.round(inf*100))}٪)</h3>
-        <p className="note">
-          ارزش امروزیِ کل مانده با تنزیل تورم: <b style={{ color: 'var(--tx)' }}>{fmtMillion(realValue(remaining, 0, inf), unit)}</b>
-          در برابر {fmtMillion(remaining, unit)} اسمی. اقساط ثابت هر سال از نظر ارزش واقعی سبک‌تر می‌شوند؛ اما مشکل اصلی نقدینگی ماهانه است.
-        </p>
+        <h3>وضعیت مالی — {formatJalali(j)}</h3>
+        <div className="k">
+          <div><b className={d.net >= 0 ? 'pos' : 'neg'}>{fmtMillion(d.netWorth, unit)}</b><span>دارایی خالص (Net Worth)</span></div>
+          <div><b className="pos">{fmtRial(d.income, unit)}</b><span>درآمد این ماه</span></div>
+          <div><b className="neg">{fmtRial(d.expense, unit)}</b><span>هزینه این ماه</span></div>
+          <div><b className={d.net >= 0 ? 'pos' : 'neg'}>{fmtRial(d.net, unit)}</b><span>تراز ماه</span></div>
+          <div><b className={d.savingsRate >= 0 ? 'pos' : 'neg'}>{toFaDigits(d.savingsRate)}٪</b><span>نرخ پس‌انداز</span></div>
+          <div><b>{fmtRial(d.burn, unit)}</b><span>نرخ مصرف ماهانه (Burn)</span></div>
+          <div><b>{toFaDigits(d.runway)} ماه</b><span>Survival Runway (پشتوانه نقدینگی)</span></div>
+          <div><b className={dsrVal > 36 ? 'neg' : dsrVal > 28 ? 'warn' : 'pos'}>{toFaDigits(dsrVal)}٪</b><span>DSR — بدهی/درآمد</span></div>
+        </div>
+        <p className="help">دارایی خالص = دارایی‌ها + موجودی حساب‌ها − ماندهٔ بدهی. Runway = چند ماه دوام می‌آورید اگر درآمد قطع شود.</p>
       </div>
+
       <div className="card">
-        <h3>جریان نقدی ۳ ماه پیش‌رو ({person === 'all' ? 'همه' : person})</h3>
+        <h3>پرداخت‌های پیش رو (۳۰ روز) — {personLabel}</h3>
+        {d.upcoming.length === 0 && <p className="note">پرداخت خاصی در ۳۰ روز آینده ثبت نشده.</p>}
         <table>
-          <tr><th>ماه</th><th>درآمد</th><th>خروجی</th><th>تراز</th></tr>
-          {flows.map((f, i) => {
-            const j = dateToJalali(f.monthISO)
-            return <tr key={i}><td>{formatJalali(j)}</td><td className="pos">{fmtRial(f.income, unit)}</td><td className="neg">{fmtRial(f.expense, unit)}</td><td className={f.net >= 0 ? 'pos' : 'neg'}>{fmtRial(f.net, unit)}</td></tr>
+          <tr><th>تاریخ</th><th>عنوان</th><th>مبلغ</th><th>نوع</th></tr>
+          {d.upcoming.slice(0, 10).map((b, i) => {
+            const bj = dateToJalali(b.dateISO)
+            return <tr key={i}><td>{toFaDigits(bj.day)} {MONTHS_FA[bj.month - 1]}</td><td className="n">{b.title}</td><td className="mono">{fmtRial(b.amount, unit)}</td><td className="n">{b.kind === 'loan' ? 'قسط' : 'تکراری'}</td></tr>
           })}
         </table>
       </div>
+
+      <div className="card">
+        <h3>جریان نقدی ۳ ماه پیش‌رو</h3>
+        <table>
+          <tr><th>ماه</th><th>درآمد</th><th>خروجی</th><th>تراز</th></tr>
+          {flows.map((f, i) => {
+            const fj = dateToJalali(f.monthISO)
+            return <tr key={i}><td>{formatJalali(fj)}</td><td className="pos">{fmtRial(f.income, unit)}</td><td className="neg">{fmtRial(f.expense, unit)}</td><td className={f.net >= 0 ? 'pos' : 'neg'}>{fmtRial(f.net, unit)}</td></tr>
+          })}
+        </table>
+      </div>
+
       <div className="card">
         <h3>هشدارها</h3>
-        {d > dsrTarget && <div className="row"><span className="sev-critical">●</span><span>DSR بالای {toFaDigits(dsrTarget)}٪ — ریسک بالای بدهی</span></div>}
-        {sr < 0 && <div className="row"><span className="sev-warning">●</span><span>خروجی ماه جاری بیش از درآمد — کسری</span></div>}
-        {d <= dsrTarget && sr >= 0 && <div className="row"><span className="sev-info">●</span><span>وضعیت نرمال</span></div>}
+        {dsrVal > 36 && <div className="row"><span className="sev-critical">●</span><span>DSR بالای ۳۶٪ — ریسک بالای بدهی</span></div>}
+        {d.savingsRate < 0 && <div className="row"><span className="sev-warning">●</span><span>خروجی ماه جاری بیش از درآمد — کسری</span></div>}
+        {d.runway < 3 && d.burn > 0 && <div className="row"><span className="sev-warning">●</span><span>پشتوانه نقدینگی کمتر از ۳ ماه — صندوق اضطراری را پر کن</span></div>}
+        {dsrVal <= 36 && d.savingsRate >= 0 && d.runway >= 3 && <div className="row"><span className="sev-info">●</span><span>وضعیت نرمال</span></div>}
+        <p className="help" style={{ marginTop: 6 }}>ارزش واقعی بدهی با تورم {toFaDigits(Math.round(inf * 100))}٪: اقساط ثابت هر سال از نظر ارزش واقعی سبک‌تر می‌شوند.</p>
       </div>
     </>
   )
-}
-
-function realValue(nominal: number, monthsAgo: number, inf: number): number {
-  const mInf = Math.pow(1 + inf, 1 / 12) - 1
-  return Math.round(nominal / Math.pow(1 + mInf, monthsAgo))
 }
 
 function Loans({ loans, unit, plan, setPlan }: { loans: Loan[]; unit: 'toman'|'rial'; plan: PayoffPlan|null; setPlan: (p: PayoffPlan|null)=>void }) {
@@ -186,26 +204,6 @@ function Loans({ loans, unit, plan, setPlan }: { loans: Loan[]; unit: 'toman'|'r
   )
 }
 
-function Cashflow({ txs, unit }: { txs: Transaction[]; unit: 'toman'|'rial' }) {
-  const mi = (() => { const j = dateToJalali(todayISO()); return (j.year - 1400) * 12 + (j.month - 1) })()
-  const flows = monthFlows(txs, mi, 12)
-  let cum = 0
-  return (
-    <div className="card">
-      <h3>جریان نقدی ۱۲ ماه</h3>
-      <table>
-        <tr><th>ماه</th><th>درآمد</th><th>خروجی</th><th>تراز</th><th>تجمعی</th></tr>
-        {flows.map((f, i) => {
-          cum += f.net
-          const j = dateToJalali(f.monthISO)
-          return <tr key={i}><td>{formatJalali(j)}</td><td className="pos">{fmtRial(f.income, unit)}</td><td className="neg">{fmtRial(f.expense, unit)}</td><td className={f.net>=0?'pos':'neg'}>{fmtRial(f.net, unit)}</td><td className={cum>=0?'pos':'neg'}>{fmtRial(cum, unit)}</td></tr>
-        })}
-      </table>
-      <p className="note" style={{ marginTop: 8 }}>این جدول تراکنش‌های تعریف‌شده را نشان می‌دهد. اقساط وام‌ها جداگانه در بخش وام‌ها محاسبه می‌شوند.</p>
-    </div>
-  )
-}
-
 function Budget({ txs, unit }: { txs: Transaction[]; unit: 'toman'|'rial' }) {
   const mi = (() => { const j = dateToJalali(todayISO()); return (j.year - 1400) * 12 + (j.month - 1) })()
   const flows = monthFlows(txs, mi, 1)
@@ -241,9 +239,15 @@ function TxList({ txs, unit }: { txs: Transaction[]; unit: 'toman'|'rial' }) {
     { key: 'person', label: 'فرد', value: t => t.person, sortable: true },
   ]
   const { q, setQ, sortKey, sortDir, toggleSort, filtered } = useFilter(txs, cols)
+  const doExport = () => {
+    void exportRows(filtered.map(t => txRow({ date: t.date, title: t.title, category: t.category, direction: t.direction, amount: t.amount, person: t.person, recurrence: t.recurrence })), 'Transactions', `transactions-${new Date().toISOString().slice(0, 10)}.xlsx`)
+  }
   return (
     <div className="card">
-      <h3>تراکنش‌ها ({toFaDigits(txs.length)})</h3>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h3>تراکنش‌ها ({toFaDigits(txs.length)})</h3>
+        <button className="btn sm" onClick={doExport}>⬇ خروجی Excel</button>
+      </div>
       <div className="filterbar">
         <input type="search" placeholder="جستجو…" value={q} onChange={e => setQ(e.target.value)} />
       </div>
@@ -384,5 +388,295 @@ function CreditReports({ db }: { db: DBShape }) {
         </div>
       )}
     </>
+  )
+}
+
+/* ============================ Accounts ============================ */
+function Accounts({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
+  const accounts = db.accounts ?? []
+  const [name, setName] = useState('')
+  const [type, setType] = useState<Account['type']>('bank')
+  const [balance, setBalance] = useState(0)
+  const [person, setPerson] = useState<Person>('shared')
+  const total = accounts.reduce((s, a) => s + a.balance, 0)
+  const add = () => {
+    if (!name.trim()) return
+    addAccount({ id: 'acc-' + Date.now(), name: name.trim(), type, balance: tomanToRial(balance), person })
+    setName(''); setBalance(0)
+  }
+  return (
+    <>
+      <div className="k">
+        <div><b>{fmtMillion(total, unit)}</b><span>مجموع موجودی حساب‌ها</span></div>
+        <div><b>{toFaDigits(accounts.length)}</b><span>تعداد حساب</span></div>
+      </div>
+      <div className="card">
+        <h3>حساب‌ها</h3>
+        {accounts.length === 0 && <p className="note">هنوز حسابی ثبت نشده.</p>}
+        {accounts.map(a => (
+          <div key={a.id} className="row">
+            <div style={{ flex: 1 }}>
+              <b>{a.name}</b>
+              <div className="note">{a.type === 'bank' ? 'بانک' : a.type === 'cash' ? 'نقد' : 'کیف‌پولی'} · {person === 'shared' ? 'مشترک' : a.person === 'amir' ? 'امیر' : 'همسر'}</div>
+            </div>
+            <input type="number" value={Math.round(a.balance / 10)} onChange={e => updateAccount(a.id, { balance: tomanToRial(+e.target.value || 0) })} style={{ width: 120, textAlign: 'center' }} />
+            <span className="note">تومان</span>
+            <button className="btn bad sm" onClick={() => removeAccount(a.id)}>✕</button>
+          </div>
+        ))}
+        <div className="grid2" style={{ marginTop: 10 }}>
+          <Field label="نام حساب"><input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="مثلا: بانک ملت — مشترک" /></Field>
+          <Field label="نوع">
+            <select value={type} onChange={e => setType(e.target.value as Account['type'])}>
+              <option value="bank">بانک</option><option value="cash">نقد</option><option value="wallet">کیف‌پولی</option>
+            </select>
+          </Field>
+          <Field label="موجودی (تومان)"><input type="number" value={balance || ''} onChange={e => setBalance(+e.target.value || 0)} /></Field>
+          <Field label="مالک">
+            <select value={person} onChange={e => setPerson(e.target.value as Person)}>
+              <option value="shared">مشترک</option><option value="amir">امیر</option><option value="spouse">همسر</option>
+            </select>
+          </Field>
+        </div>
+        <button className="btn ac" style={{ marginTop: 8 }} onClick={add}>＋ افزودن حساب</button>
+      </div>
+    </>
+  )
+}
+
+/* ============================ Household ============================ */
+function Household({ db, unit, mi }: { db: DBShape; unit: 'toman'|'rial'; mi: number }) {
+  const hh = db.household
+  const txs = (db.transactions as Transaction[]) ?? []
+  const accounts = db.accounts ?? []
+  const ms = members(hh)
+  const totalInc = ms.reduce((s, m) => s + (m.incomeMonthly || 0), 0)
+  const reports = memberMonthReport(hh, txsInMonth(txs, miToISO(mi)))
+  const sharedExp = txsInMonth(txs, miToISO(mi)).filter(t => t.person === 'shared' && t.direction === 'out').reduce((s, t) => s + t.amount, 0)
+  const split = splitShared(sharedExp, hh)
+  const essential = reports.reduce((s, r) => s + r.sharedSpent, 0)
+  const pool = sharedPoolStatus(hh, accounts, essential)
+  const [mode, setMode] = useState(hh.mode)
+  const [method, setMethod] = useState(hh.splitMethod)
+  const saveHh = () => setHousehold({ ...hh, mode, splitMethod: method })
+  return (
+    <>
+      <div className="card">
+        <h3>مدل مالی زوج</h3>
+        <div className="grid2">
+          <Field label="حالت">
+            <select value={mode} onChange={e => setMode(e.target.value as typeof hh.mode)}>
+              <option value="hybrid">ترکیبی (Hybrid)</option><option value="shared">مشترک</option><option value="individual">مستقل</option>
+            </select>
+          </Field>
+          <Field label="مدل تقسیم هزینهٔ مشترک">
+            <select value={method} onChange={e => setMethod(e.target.value as typeof hh.splitMethod)}>
+              <option value="income-proportional">متناسب با درآمد</option><option value="fifty-fifty">۵۰/۵۰</option><option value="fixed">مبلغ ثابت/سهم</option>
+            </select>
+          </Field>
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button className="btn ac" onClick={saveHh}>ذخیرهٔ مدل</button></div>
+        <p className="help">در مدل ترکیبی: پول شخصی هر نفر + صندوق مشترک + هزینه‌های مشترک. سهم هر نفر به روش انتخاب‌شده محاسبه می‌شود.</p>
+      </div>
+
+      <div className="card">
+        <h3>درآمد هر نفر (ماهانه)</h3>
+        {ms.map(m => (
+          <div key={m.id} className="row">
+            <div style={{ flex: 1 }}><b>{m.name}</b></div>
+            <input type="number" value={Math.round((m.incomeMonthly || 0) / 10)} onChange={e => setHousehold({ ...hh, members: hh.members.map(x => x.id === m.id ? { ...x, incomeMonthly: tomanToRial(+e.target.value || 0) } : x) })} style={{ width: 140, textAlign: 'center' }} />
+            <span className="note">تومان</span>
+            <span className="mono" style={{ color: 'var(--ac)' }}>{totalInc > 0 ? toFaDigits(Math.round((m.incomeMonthly || 0) / totalInc * 100)) + '٪' : '—'}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <h3>تقسیم هزینه‌های مشترک این ماه</h3>
+        <p className="note">هزینهٔ مشترک: {fmtRial(sharedExp, unit)} — سهم هر نفر (روش: {method === 'income-proportional' ? 'متناسب درآمد' : method === 'fifty-fifty' ? '۵۰/۵۰' : 'ثابت'}):</p>
+        {split.map(s => (
+          <div key={s.memberId} className="row">
+            <b style={{ flex: 1 }}>{s.name}</b>
+            <span className="mono">{toFaDigits(Math.round(s.share * 100))}٪</span>
+            <span className="mono" style={{ color: 'var(--ac)' }}>{fmtRial(s.amount, unit)}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="card">
+        <h3>صندوق مشترک (اضطراری)</h3>
+        <div className="k">
+          <div><b>{fmtMillion(pool.current, unit)}</b><span>موجودی فعلی</span></div>
+          <div><b>{fmtMillion(pool.target, unit)}</b><span>هدف</span></div>
+          <div><b className={pool.pct >= 100 ? 'pos' : 'warn'}>{toFaDigits(pool.pct)}٪</b><span>درصد تکمیل</span></div>
+          <div><b>{toFaDigits(pool.monthsCoverage)} ماه</b><span>پوشش هزینهٔ ضروری</span></div>
+        </div>
+        <Field label="هدف صندوق (تومان)"><input type="number" value={Math.round((hh.sharedPoolTarget || 0) / 10)} onChange={e => setHousehold({ ...hh, sharedPoolTarget: tomanToRial(+e.target.value || 0) })} style={{ width: 140 }} /></Field>
+      </div>
+
+      <div className="card">
+        <h3>گزارش ماهانهٔ هر نفر</h3>
+        <table>
+          <tr><th>نام</th><th>درآمد</th><th>سهم مشترک</th><th>شخصی</th><th>مجموع</th><th>بمانده</th></tr>
+          {reports.map(r => (
+            <tr key={r.memberId}>
+              <td>{r.name}</td><td className="mono">{fmtRial(r.income, unit)}</td>
+              <td className="mono">{fmtRial(r.sharedSpent, unit)}</td><td className="mono">{fmtRial(r.personalSpent, unit)}</td>
+              <td className="mono">{fmtRial(r.totalResponsible, unit)}</td>
+              <td className={'mono ' + (r.balance >= 0 ? 'pos' : 'neg')}>{fmtRial(r.balance, unit)}</td>
+            </tr>
+          ))}
+        </table>
+        <p className="help" style={{ marginTop: 6 }}>بمانده = درآمد − (سهم هزینهٔ مشترک + هزینهٔ شخصی). اگر منفی باشد، نیاز به تسویه/تنظیم دارد.</p>
+      </div>
+    </>
+  )
+}
+
+/* ============================ Calendar (payment) ============================ */
+function Calendar({ loans, txs, mi }: { loans: Loan[]; txs: Transaction[]; mi: number }) {
+  const [off, setOff] = useState(0)
+  const viewMI = mi + off
+  const monthISO = miToISO(viewMI)
+  const j = dateToJalali(monthISO)
+  const dayCount = jalaliMonthDays(j.year, j.month)
+  const startDow = (jalaliWeekday({ ...j, day: 1 }) + 1) % 7
+  const events: Record<number, { title: string; amount: number; kind: string }[]> = {}
+  for (const l of loans) {
+    if (l.isGuarantee || l.paidInstallments >= l.totalInstallments) continue
+    const day = Math.min(dayCount, Math.max(1, l.dayOfMonth || 1))
+    ;(events[day] = events[day] || []).push({ title: l.name, amount: l.installment, kind: 'قسط' })
+  }
+  for (const t of txs) {
+    if (t.direction !== 'out' || t.recurrence === 'none') continue
+    const day = Math.min(dayCount, Math.max(1, t.recurDay || 1))
+    ;(events[day] = events[day] || []).push({ title: t.title, amount: t.amount, kind: 'هزینه' })
+  }
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h3>تقویم پرداخت‌ها — {formatJalali(j)}</h3>
+        <div><button className="btn sm" onClick={() => setOff(off - 1)}>◀</button> <button className="btn sm" onClick={() => setOff(0)}>امروز</button> <button className="btn sm" onClick={() => setOff(off + 1)}>▶</button></div>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 10 }}>
+        {['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'].map((d, i) => <div key={i} className="note" style={{ textAlign: 'center', fontSize: 11 }}>{d}</div>)}
+        {Array.from({ length: startDow }).map((_, i) => <div key={'b' + i} />)}
+        {Array.from({ length: dayCount }).map((_, i) => {
+          const day = i + 1
+          const evs = events[day] || []
+          const isToday = monthISO === todayISO().slice(0, 8) + String(day).padStart(2, '0')
+          return (
+            <div key={day} style={{ border: '1px solid var(--bd)', borderRadius: 8, minHeight: 56, padding: 3, fontSize: 11, background: isToday ? 'var(--card2)' : 'var(--card)' }}>
+              <div style={{ color: 'var(--dim)' }}>{toFaDigits(day)}</div>
+              {evs.slice(0, 2).map((e, k) => <div key={k} style={{ fontSize: 10, color: 'var(--tx)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{e.kind}: {e.title}</div>)}
+              {evs.length > 2 && <div style={{ fontSize: 10, color: 'var(--dim)' }}>+{toFaDigits(evs.length - 2)}</div>}
+            </div>
+          )
+        })}
+      </div>
+      <p className="help" style={{ marginTop: 8 }}>روزهای ۵ اجاره، ۱۰ قسط، ۱۵ بیمه و… را یکجا می‌بینی تا برخورد درآمد/پرداخت را پیش‌بینی کنی.</p>
+    </div>
+  )
+}
+
+/* ============================ Assets ============================ */
+function Assets({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
+  const assets = (db.assets as Asset[]) ?? []
+  const [name, setName] = useState('')
+  const [type, setType] = useState<Asset['type']>('gold24')
+  const [value, setValue] = useState(0)
+  const [owner, setOwner] = useState<Person>('shared')
+  const [liquid, setLiquid] = useState(true)
+  const total = assets.reduce((s, a) => s + a.valueAt, 0)
+  const add = () => {
+    if (!name.trim()) return
+    addAsset({ id: 'as-' + Date.now(), name: name.trim(), type, quantity: 1, unit: 'item', valueAt: tomanToRial(value), date: todayISO(), owner, liquid })
+    setName(''); setValue(0)
+  }
+  return (
+    <>
+      <div className="k"><div><b>{fmtMillion(total, unit)}</b><span>مجموع ارزش دارایی‌ها</span></div><div><b>{toFaDigits(assets.length)}</b><span>تعداد</span></div></div>
+      <div className="card">
+        <h3>دارایی‌ها (طلا، ارز، خودرو، ملک، سرمایه‌گذاری…)</h3>
+        {assets.length === 0 && <p className="note">هنوز دارایی‌ای ثبت نشده.</p>}
+        {assets.map(a => (
+          <div key={a.id} className="row">
+            <div style={{ flex: 1 }}><b>{a.name}</b><div className="note">{a.liquid === false ? 'غیرنقد' : 'نقد/ساده'} · {a.owner === 'amir' ? 'امیر' : a.owner === 'spouse' ? 'همسر' : 'مشترک'}</div></div>
+            <input type="number" value={Math.round(a.valueAt / 10)} onChange={e => updateAsset(a.id, { valueAt: tomanToRial(+e.target.value || 0) })} style={{ width: 120, textAlign: 'center' }} />
+            <span className="note">تومان</span>
+            <button className="btn bad sm" onClick={() => removeAsset(a.id)}>✕</button>
+          </div>
+        ))}
+        <div className="grid2" style={{ marginTop: 10 }}>
+          <Field label="نام"><input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="مثلا: طلا ۲۰ گرم" /></Field>
+          <Field label="نوع">
+            <select value={type} onChange={e => setType(e.target.value as Asset['type'])}>
+              <option value="gold24">طلا ۲۴</option><option value="gold18">طلا ۱۸</option><option value="crypto">ارز دیجیتال</option>
+              <option value="cash">نقد/بانک</option><option value="investment">صندوق/سرمایه‌گذاری</option><option value="vehicle">خودرو</option>
+              <option value="property">ملک</option><option value="other">سایر</option>
+            </select>
+          </Field>
+          <Field label="ارزش (تومان)"><input type="number" value={value || ''} onChange={e => setValue(+e.target.value || 0)} /></Field>
+          <Field label="مالک">
+            <select value={owner} onChange={e => setOwner(e.target.value as Person)}>
+              <option value="shared">مشترک</option><option value="amir">امیر</option><option value="spouse">همسر</option>
+            </select>
+          </Field>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
+          <input type="checkbox" id="liquid" checked={liquid} onChange={e => setLiquid(e.target.checked)} />
+          <label htmlFor="liquid" style={{ fontSize: 13 }}>نقد/در دسترس است (خودرو و ملک خیر)</label>
+        </div>
+        <button className="btn ac" onClick={add}>＋ افزودن دارایی</button>
+      </div>
+    </>
+  )
+}
+
+/* ============================ Report (monthly) ============================ */
+function Report({ db, unit, mi }: { db: DBShape; unit: 'toman'|'rial'; mi: number }) {
+  const [off, setOff] = useState(0)
+  const viewMI = mi + off
+  const monthISO = miToISO(viewMI)
+  const j = dateToJalali(monthISO)
+  const txs = (db.transactions as Transaction[]) ?? []
+  const monthTxs = txsInMonth(txs, monthISO)
+  const inc = monthTxs.filter(t => t.direction === 'in').reduce((s, t) => s + t.amount, 0)
+  const exp = monthTxs.filter(t => t.direction === 'out').reduce((s, t) => s + t.amount, 0)
+  const byCat = monthTxs.filter(t => t.direction === 'out').reduce<Record<string, number>>((acc, t) => { acc[t.category] = (acc[t.category] || 0) + t.amount; return acc }, {})
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1])
+  const d = dashboard(txs, (db.loans as Loan[]) ?? [], (db.assets as Asset[]) ?? [], db.accounts ?? [], viewMI)
+  const doExport = () => {
+    const rows = [
+      { شاخص: 'درآمد', مبلغ_تومان: Math.round(inc / 10) },
+      { شاخص: 'هزینه', مبلغ_تومان: Math.round(exp / 10) },
+      { شاخص: 'تراز', مبلغ_تومان: Math.round((inc - exp) / 10) },
+      ...cats.map(([c, v]) => ({ شاخص: 'هزینه: ' + c, مبلغ_تومان: Math.round(v / 10) })),
+      { شاخص: 'دارایی خالص', مبلغ_تومان: Math.round(d.netWorth / 10) }
+    ]
+    void exportMonthlyReport(rows, formatJalali(j))
+  }
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <h3>گزارش ماهانه — {formatJalali(j)}</h3>
+        <div><button className="btn sm" onClick={() => setOff(off - 1)}>◀</button> <button className="btn sm" onClick={() => setOff(0)}>امروز</button> <button className="btn sm" onClick={() => setOff(off + 1)}>▶</button></div>
+      </div>
+      <div className="k">
+        <div><b className="pos">{fmtRial(inc, unit)}</b><span>درآمد</span></div>
+        <div><b className="neg">{fmtRial(exp, unit)}</b><span>هزینه</span></div>
+        <div><b className={inc - exp >= 0 ? 'pos' : 'neg'}>{fmtRial(inc - exp, unit)}</b><span>تراز</span></div>
+        <div><b>{toFaDigits(inc > 0 ? Math.round((inc - exp) / inc * 100) : 0)}٪</b><span>نرخ پس‌انداز</span></div>
+      </div>
+      <h3 style={{ margin: '10px 0 4px' }}>هزینه به تفکیک دسته</h3>
+      {cats.length === 0 && <p className="note">تراکنش خروجی‌ای این ماه ثبت نشده.</p>}
+      <table>
+        <tr><th>دسته</th><th>مبلغ</th><th>سهم</th></tr>
+        {cats.map(([c, v]) => (
+          <tr key={c}><td>{c}</td><td className="mono">{fmtRial(v, unit)}</td><td className="mono">{toFaDigits(exp > 0 ? Math.round(v / exp * 100) : 0)}٪</td></tr>
+        ))}
+      </table>
+      <button className="btn ac" style={{ marginTop: 10 }} onClick={doExport}>⬇ خروجی Excel</button>
+    </div>
   )
 }

@@ -65,16 +65,49 @@ export interface Goal {
   priority: number
   category: string
   savedSoFar: number // RIAL
+  owner?: Person // who owns it
+  ownerType?: 'personal' | 'shared'
 }
 
 export interface Asset {
   id: string
   name: string
-  type: 'gold24' | 'gold18' | 'silver' | 'crypto' | 'cash' | 'other'
+  type: 'gold24' | 'gold18' | 'silver' | 'crypto' | 'cash' | 'other' | 'vehicle' | 'property' | 'investment'
   quantity: number
   unit: string
   valueAt: number // RIAL at record time
   date: string // ISO
+  note?: string
+  owner?: Person
+  liquid?: boolean // is this readily spendable cash (vs car/house)
+}
+
+// ==================== Household / Accounts ====================
+export type HouseholdMode = 'individual' | 'shared' | 'hybrid'
+
+export interface HouseholdMember {
+  id: string // 'amir' | 'spouse'
+  name: string
+  incomeMonthly: number // RIAL
+}
+
+export interface HouseholdConfig {
+  mode: HouseholdMode
+  members: HouseholdMember[]
+  splitMethod: 'fifty-fifty' | 'income-proportional' | 'fixed'
+  fixedShare?: number // for fixed method: member[0] share of shared expenses (0-1)
+  sharedPoolTarget?: number // RIAL target for the shared/emergency pool
+}
+
+export type AccountType = 'cash' | 'bank' | 'wallet'
+
+export interface Account {
+  id: string
+  name: string
+  type: AccountType
+  balance: number // RIAL
+  person: Person
+  currency?: 'IRR' | 'USD' | 'EUR' | 'gold'
   note?: string
 }
 

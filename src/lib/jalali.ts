@@ -123,6 +123,16 @@ export function monthIndex(j: JalaliDate): number {
   return (j.year - 1400) * 12 + (j.month - 1)
 }
 
+export function monthIndexOfISO(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number)
+  return monthIndex(gregorianToJalali(y, m, d))
+}
+
+export function currentMonthIndex(): number {
+  const d = new Date()
+  return monthIndex(gregorianToJalali(d.getFullYear(), d.getMonth() + 1, d.getDate()))
+}
+
 export function indexToJalali(idx: number): JalaliDate {
   return { year: Math.floor(idx / 12) + 1400, month: (idx % 12) + 1, day: 1 }
 }
