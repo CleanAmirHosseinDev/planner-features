@@ -101,3 +101,121 @@ export interface PriceHistoryPoint {
   value: number
   source: string
 }
+
+// ==================== Gym / Fitness ====================
+export interface GymBase {
+  age?: number
+  ht?: number // cm
+  wt?: number // kg (initial weight; body-measurements override for trends)
+  sex?: 'male' | 'female'
+  exp?: 'novice' | 'intermediate' | 'advanced'
+  goal?: 'bulking' | 'cutting' | 'maintain'
+  days?: number // gym days per week
+  act?: number // activity factor
+  sleep?: number // average sleep hours
+  injury?: string
+}
+
+export interface Measurement {
+  date: string // ISO
+  wt?: number
+  belly?: number
+  waist?: number
+  chest?: number
+  arm?: number
+  fore?: number
+  thigh?: number
+  calf?: number
+  fat?: number // %
+  photo?: { f?: string; s?: string; b?: string }
+}
+
+export interface GymSetRow { w: number; r: number; rir: number }
+
+export interface GymExercise {
+  name: string
+  type: 'compound' | 'iso'
+  sets: number
+  range: [number, number]
+  muscle: string
+  rest: number // seconds
+  rows: GymSetRow[]
+  pr?: number // best estimated 1RM
+}
+
+export interface MiniExercise {
+  name: string
+  muscle: string
+  sets: number
+  range: [number, number]
+  time: number
+  rest: number
+}
+
+export interface GymFood { meals: Record<number, boolean>; water?: number }
+
+export interface SessionRecord {
+  day: string // ISO
+  t0?: number // weight in kg
+  t1?: number // weight out kg
+  vol?: number
+  dur?: number
+  ex: GymExercise[]
+  mini: MiniExercise[]
+  food?: GymFood
+}
+
+export interface Recovery {
+  sleep?: number
+  energy?: number
+  fatigue?: number
+  sore?: number
+  stress?: number
+  motiv?: number
+  hrv?: number
+}
+
+export interface InjectionPlan {
+  name: string
+  pattern: string
+  days: number[] // 0=Sun..6=Sat
+  time: string
+  note: string
+  dose?: string
+}
+
+export interface SupplementPlan {
+  name: string
+  day: string
+  slot: string
+  dose: string
+  note: string
+}
+
+export interface GymData {
+  base: GymBase
+  measurements: Measurement[]
+  sessions: Record<string, SessionRecord>
+  recovery: Record<string, Recovery>
+  supplements: SupplementPlan[]
+  injections: InjectionPlan[]
+}
+
+export interface TestItem { name: string; value: number; unit?: string }
+export interface GymTest {
+  id: string
+  date: string // ISO
+  kind: 'blood' | 'urine' | 'other'
+  items: TestItem[]
+  pdfName?: string
+  raw?: string
+  note?: string
+}
+
+export interface GymSettings {
+  startDate?: string // ISO — start of training cycle
+  targetWeight?: number
+  remindInjections?: boolean
+  remindTests?: boolean
+  physicianNote?: string
+}

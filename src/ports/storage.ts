@@ -1,3 +1,6 @@
+import type { GymData, GymTest, GymSettings } from '../types'
+export type { GymData, GymTest, GymSettings }
+
 export interface StickyNote {
   id: string
   text: string
@@ -59,7 +62,19 @@ export interface DBShape {
   notebook: NotebookEntry[]
   creditReports: CreditReport[]
   dailyTemplate: DailyItem[]
+  gym: GymData
+  gymTest: GymTest[]
+  gymSettings: GymSettings
   version: number
+}
+
+export const EMPTY_GYM: GymData = {
+  base: { age: 28, ht: 175, wt: 69, sex: 'male', exp: 'intermediate', goal: 'bulking', days: 4, act: 1.55, sleep: 8, injury: '' },
+  measurements: [],
+  sessions: {},
+  recovery: {},
+  supplements: [],
+  injections: []
 }
 
 export const EMPTY_DB: DBShape = {
@@ -76,6 +91,9 @@ export const EMPTY_DB: DBShape = {
   notebook: [],
   creditReports: [],
   dailyTemplate: [],
+  gym: EMPTY_GYM,
+  gymTest: [],
+  gymSettings: {},
   version: 1
 }
 

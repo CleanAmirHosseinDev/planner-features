@@ -18,8 +18,18 @@ export default function SettingsView({ db }: { db: DBShape }) {
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | 'unsupported'>('unsupported')
   const fileRef = useRef<HTMLInputElement>(null)
 
+  const gs = db.gymSettings ?? {}
+  const [gStartDate, setGStartDate] = useState(gs.startDate ?? '')
+  const [gTarget, setGTarget] = useState(gs.targetWeight ?? 0)
+  const [gRemindInj, setGRemindInj] = useState(!!gs.remindInjections)
+  const [gRemindTest, setGRemindTest] = useState(!!gs.remindTests)
+  const [gPhys, setGPhys] = useState(gs.physicianNote ?? '')
+
   const save = (patch: Record<string, unknown>) => {
     updateDB({ settings: { ...db.settings, ...patch } })
+  }
+  const saveGym = () => {
+    updateDB({ gymSettings: { ...db.gymSettings, startDate: gStartDate || undefined, targetWeight: gTarget || undefined, remindInjections: gRemindInj, remindTests: gRemindTest, physicianNote: gPhys || undefined } })
   }
 
   const requestNotif = async () => {
@@ -121,6 +131,28 @@ export default function SettingsView({ db }: { db: DBShape }) {
         <Field label="سابقهٔ کاری (سال)" help="برای بخش رشد حرفه‌ای و OKR">
           <input type="number" value={careerYears || ''} onChange={e => setCareerYears(+e.target.value || 0)} onBlur={() => save({ careerYears })} placeholder="مثلا ۷" />
         </Field>
+      </div>
+
+      <div className="card">
+        <h3>باشگاه / فیتنس</h3>
+        <Field label="تاریخ شروع دورهٔ تمرینی" help="برای محاسبهٔ هفته‌ها و روند (مثلا ۱ آذر)">
+          <input type="date" value={gStartDate} onChange={e => setGStartDate(e.target.value)} />
+        </Field>
+        <Field label="وزن هدف (kg)" help="هدف نهایی دوره — برای هشدار روند وزن">
+          <input type="number" step="0.5" value={gTarget || ''} onChange={e => setGTarget(+e.target.value || 0)} placeholder="مثلا ۷۵" />
+        </Field>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
+          <input type="checkbox" id="gRemindInj" checked={gRemindInj} onChange={e => setGRemindInj(e.target.checked)} />
+          <label htmlFor="gRemindInj" style={{ fontSize: 13 }}>یادآوری برنامهٔ تزریق (در تب باشگاه)</label>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
+          <input type="checkbox" id="gRemindTest" checked={gRemindTest} onChange={e => setGRemindTest(e.target.checked)} />
+          <label htmlFor="gRemindTest" style={{ fontSize: 13 }}>یادآوری آزمایش دوره‌ای (هر ۸–۱۲ هفته)</label>
+        </div>
+        <Field label="یادداشت پزشک (اختیاری)" help="مثلا‌ً: دوز‌ها، زمان PCT، هشدارهای خاص">
+          <textarea value={gPhys} onChange={e => setGPhys(e.target.value)} placeholder="نکاتی که پزشک گفته…" style={{ minHeight: 60 }} />
+        </Field>
+        <button className="btn ac" style={{ marginTop: 10 }} onClick={saveGym}>ذخیرهٔ تنظیمات باشگاه</button>
       </div>
 
       <div className="card">

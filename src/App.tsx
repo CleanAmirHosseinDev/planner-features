@@ -8,12 +8,14 @@ import PlannerView from './views/PlannerView'
 import FinanceView from './views/FinanceView'
 import GoalsView from './views/GoalsView'
 import MarketView from './views/MarketView'
+import GymView from './views/GymView'
 import AlertsView from './views/AlertsView'
 import NotesView from './views/NotesView'
 import SettingsView from './views/SettingsView'
 
 const TABS = [
   { id: 'planner', name: 'برنامه', ico: '📅' },
+  { id: 'gym', name: 'باشگاه', ico: '🏋️' },
   { id: 'finance', name: 'مالی', ico: '💰' },
   { id: 'goals', name: 'اهداف', ico: '🎯' },
   { id: 'market', name: 'بازار', ico: '📈' },
@@ -56,9 +58,10 @@ export default function App() {
         <h1 style={{ margin: '18px 0 2px' }}>سیستم زندگی</h1>
         <button className="btn sm" onClick={toggleTheme} title="تغییر تم">🌓</button>
       </div>
-      <p className="sub">برنامه‌ریزی + مالی + بازار + یادداشت · داده‌ها محلی و خصوصی</p>
+      <p className="sub">برنامه‌ریزی + مالی + بازار + باشگاه/فیتنس + یادداشت · داده‌ها محلی و خصوصی</p>
       <div className="view on">
         {tab === 'planner' && <PlannerView db={db} />}
+        {tab === 'gym' && <GymView db={db} />}
         {tab === 'finance' && <FinanceView db={db} />}
         {tab === 'goals' && <GoalsView db={db} />}
         {tab === 'market' && <MarketView db={db} />}

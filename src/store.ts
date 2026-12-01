@@ -1,15 +1,35 @@
 import { useSyncExternalStore } from 'react'
-import type { DBShape, StickyNote, NotebookEntry, CreditReport, DailyItem } from './ports/storage'
-import { createStorage, EMPTY_DB } from './ports/storage'
+import type { DBShape, StickyNote, NotebookEntry, CreditReport, DailyItem, GymData } from './ports/storage'
+import type { SessionRecord } from './types'
+import { createStorage, EMPTY_DB, EMPTY_GYM } from './ports/storage'
 
 const storage = createStorage()
 let db: DBShape = { ...EMPTY_DB }
 let loaded = false
 const listeners = new Set<() => void>()
 
+// merge persisted gym with the default shape so missing keys never break the view
+function isGym(x: unknown): x is GymData {
+  return !!x && typeof x === 'object'
+}
+function normGym(g: unknown): GymData {
+  const base: GymData = isGym(g) ? g : EMPTY_GYM
+  return {
+    ...EMPTY_GYM,
+    ...base,
+    base: { ...EMPTY_GYM.base, ...(base.base ?? {}) },
+    measurements: base.measurements ?? [],
+    sessions: base.sessions ?? {},
+    recovery: base.recovery ?? {},
+    supplements: base.supplements ?? EMPTY_GYM.supplements,
+    injections: base.injections ?? EMPTY_GYM.injections
+  }
+}
+
 export async function initDB(): Promise<DBShape> {
   if (!loaded) {
-    db = await storage.load()
+    const raw = await storage.load()
+    db = { ...EMPTY_DB, ...raw, gym: normGym(raw.gym), gymTest: raw.gymTest ?? [], gymSettings: raw.gymSettings ?? {} }
     loaded = true
   }
   return db
@@ -24,7 +44,7 @@ export function getDB(): DBShape {
 }
 
 export function setDB(next: DBShape) {
-  db = next
+  db = { ...next, gym: normGym(next.gym), gymTest: next.gymTest ?? [], gymSettings: next.gymSettings ?? {} }
   void storage.save(db)
   emit()
 }
@@ -83,6 +103,17 @@ export function updateDailyItem(id: string, patch: Partial<DailyItem>) {
 }
 export function removeDailyItem(id: string) {
   updateDB({ dailyTemplate: (db.dailyTemplate ?? []).filter(x => x.id !== id) })
+}
+
+// ---- gym updaters ----
+export function updateGym(patch: Partial<GymData>) {
+  updateDB({ gym: { ...db.gym, ...patch } })
+}
+export function patchSession(day: string,   fn: (r: SessionRecord) => void) {
+  const rec = db.gym.sessions[day]
+  if (!rec) return
+  fn(rec)
+  updateDB({ gym: { ...db.gym, sessions: { ...db.gym.sessions, [day]: rec } } })
 }
 
 export function exportJSON(): string {

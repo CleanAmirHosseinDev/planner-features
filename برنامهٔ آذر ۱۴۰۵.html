@@ -5,19 +5,19 @@
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0f1218;--card:#171c26;--bd:#2a3142;--tx:#e9ecf3;--dim:#8b93a7;--ac:#2dd4bf;
---w:#f2b134;--l:#a78bfa;--g:#2dd4bf;--f:#f472b6;--h:#fb923c;--r:#64748b;--s:#6366f1;--u:#22d3ee;
+--w:#f2b134;--l:#a78bfa;--g:#2dd4bf;--f:#f472b6;--h:#fb923c;--r:#64748b;--s:#6366f1;--u:#22d3ee;--ok:#4ade80;--bad:#f87171;
 padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;padding:0}html,body{background:var(--bg)}
-body{font-family:'Vazirmatn',system-ui,sans-serif;color:var(--tx);line-height:1.8;padding:0 14px 60px;max-width:760px;margin:auto}
+body{font-family:'Vazirmatn',system-ui,sans-serif;color:var(--tx);line-height:1.8;padding:0 14px 60px;max-width:780px;margin:auto}
 h1{font-size:22px;font-weight:800;margin:18px 0 2px}.sub{color:var(--dim);font-size:13px;margin-bottom:10px}
 .nav{display:flex;gap:6px;margin:10px 0;overflow-x:auto;position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
 .nav button{font:inherit;font-size:13px;padding:7px 13px;border-radius:99px;border:1px solid var(--bd);background:var(--card);color:var(--dim);white-space:nowrap}
 .nav button.on{background:var(--ac);color:#0f1218;border-color:var(--ac);font-weight:600}
 .v{display:none}.v.on{display:block}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px;overflow-x:auto}
 .card h3{font-size:15px;margin-bottom:6px}.note{font-size:12.5px;color:var(--dim)}
 .row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--bd)}.row:last-child{border:none}
-.chk{appearance:none;-webkit-appearance:none;width:21px;height:21px;border-radius:50%;border:2px solid var(--bd);flex-shrink:0;margin-top:3px;position:relative}
+.chk{appearance:none;-webkit-appearance:none;width:21px;height:21px;border-radius:50%;border:2px solid var(--bd);flex-shrink:0;margin-top:3px;position:relative;cursor:pointer}
 .chk:checked{background:var(--c);border-color:var(--c)}.chk:checked::after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#0f1218;font-size:12px;font-weight:700}
 .row.done{opacity:.5}.row.done b{text-decoration:line-through}.row b{font-size:14px}
 .t{font-size:11px;color:var(--dim);direction:ltr;min-width:80px;text-align:left;padding-top:3px}
@@ -25,60 +25,210 @@ h1{font-size:22px;font-weight:800;margin:18px 0 2px}.sub{color:var(--dim);font-s
 .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .hd button{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.cal div{font-size:10px;color:var(--dim);text-align:center}
-.cal .d{border:1px solid var(--bd);background:var(--card);border-radius:8px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--tx);font-size:12px}
+.cal .d{border:1px solid var(--bd);background:var(--card);border-radius:8px;min-height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--tx);font-size:12px;cursor:pointer}
 .cal .d.sel{outline:2px solid var(--ac)}.cal .d.today{border-color:var(--w)}
 .ring{width:20px;height:20px;border-radius:50%;background:conic-gradient(var(--ac) calc(var(--p)*1%),var(--bd) 0);display:flex;align-items:center;justify-content:center}
 .ring::after{content:'';width:12px;height:12px;border-radius:50%;background:var(--card)}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--bd);text-align:right}th{color:var(--dim);font-size:12px}
 td:nth-child(2){white-space:nowrap;color:var(--ac)}td.n{color:var(--dim);font-size:11.5px;white-space:normal}
 .pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:99px;background:var(--ac);color:#0f1218;margin-inline-start:6px}
+.pill.o{background:var(--h)}.pill.b{background:var(--s)}.pill.p{background:var(--f)}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.stats .card{text-align:center;padding:10px}.stats svg{max-width:84px}
 ul.l{padding-inline-start:18px;font-size:13px}ul.l li{margin:3px 0}svg text{font-family:inherit}
+input[type=number],input[type=date],input[type=text],select{font:inherit;width:120px;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:5px 8px;text-align:left;direction:ltr}
+input[type=text],select{direction:rtl;text-align:right}
+.fld{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:13px;border-bottom:1px solid var(--bd)}.fbtns .fld:last-child{border:none}
+.fld label{color:var(--dim);font-size:12.5px}
+button.btn{font:inherit;font-size:13px;padding:7px 14px;border-radius:9px;border:1px solid var(--ac);background:var(--ac);color:#0f1218;font-weight:600;cursor:pointer}
+button.ghost{font:inherit;font-size:12px;padding:6px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips .ghost{cursor:pointer}
+.gm{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.gm div{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:8px;text-align:center}.gm b{display:block;font-size:17px}.gm span{font-size:11px;color:var(--dim)}
+.ex{background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px;margin-bottom:10px}
+.ex .eh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ex .eh b{font-size:14px}.ex .eh .tg{font-size:11px;color:var(--dim)}
+.sets{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}.sets th{font-size:11px;color:var(--dim)}
+.sets td{padding:4px 3px;border-bottom:1px solid var(--bd)}
+.sets input{width:56px;padding:4px 5px;font-size:12px;text-align:center;border-radius:6px}
+.sets .rest{font-size:11px;color:var(--h);cursor:pointer;border:1px solid var(--bd);border-radius:6px;padding:2px 6px;background:var(--card)}
+.sets .rest.on{background:var(--h);color:#0f1218;font-weight:700}
+.pr{color:var(--w);font-size:11px;font-weight:700}
+.small{font-size:11.5px;color:var(--dim)}
+.warn{background:rgba(248,113,113,.08);border:1px solid rgba(248,113,113,.4);border-radius:10px;padding:10px;font-size:12.5px;color:var(--tx);margin-bottom:10px}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.mid{color:var(--w)}
+.phts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}.phts figure{margin:0}.phts img{width:100%;height:110px;object-fit:cover;border-radius:8px;border:1px solid var(--bd);background:var(--bg)}
+.phts figcaption{font-size:11px;color:var(--dim);text-align:center;margin-top:2px}
+.timer{font-size:13px;color:var(--h);direction:ltr;text-align:center;margin:6px 0;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.gm{grid-template-columns:repeat(2,1fr)}.phts{grid-template-columns:repeat(3,1fr)}}
 </style></head><body>
 <h1>برنامهٔ آذر ۱۴۰۵</h1>
 <p class="sub">حجم‌گیری · ۴ روز باشگاه · شرکت ۸:۳۰–۱۷:۳۰ · دانشگاه (دوشنبه و سه‌شنبه) · بلاکچین/DeFi · کوانتوم · کتاب در مسیر</p>
-<div class="nav" id="nav"><button class="on" data-v="today">امروز</button><button data-v="gym">باشگاه</button><button data-v="food">تغذیه</button><button data-v="rec">ریکاوری و ایمنی</button><button data-v="study">مطالعه</button><button data-v="week">برنامهٔ روز</button><button data-v="stats">آمار</button></div>
+<div class="nav" id="nav">
+<button class="on" data-v="today">امروز</button>
+<button data-v="body">بدن</button>
+<button data-v="gym">باشگاه</button>
+<button data-v="food">تغذیه</button>
+<button data-v="supp">مکمل و تزریق</button>
+<button data-v="rec">ریکاوری و ایمنی</button>
+<button data-v="study">مطالعه</button>
+<button data-v="week">برنامهٔ روز</button>
+<button data-v="stats">آمار</button>
+</div>
 
 <div class="v on" id="today">
-<div class="card"><div class="hd"><div><h3 id="dt">...</h3><span class="note" id="ds"></span></div><div><button id="pv">◀</button> <button id="td">امروز</button> <button id="nx">▶</button></div></div><div class="bar"><i id="pf"></i></div><div id="list"></div></div>
-<div class="card"><h3>تقویم آذر</h3><div class="cal" id="cal"></div><p class="note" style="margin-top:8px">حلقه = درصد انجام آن روز. روی روز بزن تا چک‌لیستش باز شود.</p></div></div>
+<div class="card"><div class="hd"><div><h3 id="dt">...</h3><span class="note" id="ds"></span></div><div><button id="pv">◀</button> <button id="td">امروز</button> <button id="nx">▶</button></div></div>
+<div class="bar"><i id="pf"></i></div>
+<div id="gymDayBox"></div>
+<div id="list"></div></div>
+<div class="card"><h3>تقویم آذر</h3><div class="cal" id="cal"></div><p class="note" style="margin-top:8px">حلقه = درصد انجام آن روز. روی روز بزن تا چک‌لیستش باز شود.</p></div>
+</div>
 
-<div class="v" id="gym"><div class="card"><h3>اصول برنامه (حجم‌گیری)</h3><ul class="l">
+<div class="v" id="body">
+<div class="card"><h3>اطلاعات پایه</h3><div class="fbtns">
+<div class="fld"><label>سن</label><input type="number" id="b_age" min="12" max="90"></div>
+<div class="fld"><label>قد (cm)</label><input type="number" id="b_ht" min="120" max="230"></div>
+<div class="fld"><label>جنسیت</label><select id="b_sex"><option value="male">مرد</option><option value="female">زنان</option></select></div>
+<div class="fld"><label>سابقهٔ تمرین</label><select id="b_exp"><option value="novice">آغازین</option><option value="intermediate">متوسط</option><option value="advanced">پیشرفته</option></select></div>
+<div class="fld"><label>هدف ورزشی</label><select id="b_goal"><option value="bulking">حجم‌گیری</option><option value="cutting">کات</option><option value="maintain">حفظ</option></select></div>
+<div class="fld"><label>روزهای باشگاه در هفته</label><input type="number" id="b_days" min="1" max="7"></div>
+<div class="fld"><label>سطح فعالیت روزانه</label><select id="b_act"><option value="1.375">کم‌تحرک</option><option value="1.55">متوسط</option><option value="1.725">زیاد</option></select></div>
+<div class="fld"><label>ساعت خواب (میانگین)</label><input type="number" id="b_sleep" step="0.5" min="3" max="12"></div>
+<div class="fld" style="flex-direction:column;align-items:flex-start;gap:4px"><label style="width:100%">محدودیت/آسیب (اختیاری)</label><input type="text" id="b_inj" style="width:100%" placeholder="مثلا‌ً زانوی راست"></div>
+</div><p class="small" style="margin-top:6px">بعد از تغییر، دکمهٔ «ذخیرهٔ اطلاعات پایه» را بزن.</p><div style="margin-top:8px"><button class="btn" id="saveBase">ذخیرهٔ اطلاعات پایه</button></div></div>
+
+<div class="card"><h3>اندازه‌گیری بدن (وزن + دورها + چربی + عکس)</h3>
+<div class="fbtns">
+<div class="fld"><label>وزن (kg)</label><input type="number" id="m_wt" step="0.1"></div>
+<div class="fld"><label>دور شکم (cm)</label><input type="number" id="m_belly" step="0.1"></div>
+<div class="fld"><label>دور کمر (cm)</label><input type="number" id="m_waist" step="0.1"></div>
+<div class="fld"><label>دور سینه (cm)</label><input type="number" id="m_chest" step="0.1"></div>
+<div class="fld"><label>دور بازو (cm)</label><input type="number" id="m_arm" step="0.1"></div>
+<div class="fld"><label>دور ساعد (cm)</label><input type="number" id="m_fore" step="0.1"></div>
+<div class="fld"><label>دور ران (cm)</label><input type="number" id="m_thigh" step="0.1"></div>
+<div class="fld"><label>دور ساق (cm)</label><input type="number" id="m_calf" step="0.1"></div>
+<div class="fld"><label>چربی تخمینی (٪)</label><input type="number" id="m_fat" step="0.1"></div>
+<div class="fld" style="flex-direction:column;align-items:flex-start;gap:4px"><label>عکس (جلو/کنار/پشت) — انتخاب فایل</label><div class="chips"><label class="ghost" style="cursor:pointer">جلو<input type="file" id="m_ph_f" accept="image/*" hidden></label><label class="ghost" style="cursor:pointer">کنار<input type="file" id="m_ph_s" accept="image/*" hidden></label><label class="ghost" style="cursor:pointer">پشت<input type="file" id="m_ph_b" accept="image/*" hidden></label></div></div>
+</div>
+<div class="gm" id="bmiBox"></div>
+<button class="btn" id="saveMeas">ذخیرهٔ اندازه‌گیری (امروز)</button>
+<p class="small" style="margin-top:8px">هر هفته یا دو هفته یک‌بار ثبت کن تا تغییرات تحلیل شود.</p></div>
+
+<div class="card"><h3>تحلیل تغییرات (۴ هفته اخیر)</h3><div id="measAna" class="note"></div></div>
+</div>
+
+<div class="v" id="gym">
+<div class="card"><h3>اصول برنامه (حجم‌گیری)</h3><ul class="l">
 <li>بالاتنه/پایین‌تنه: هر عضله ۲ بار در هفته؛ بهترین بازدهی برای ۴ جلسه</li>
 <li>حجم هدف: ۱۰ تا ۲۰ ست سخت در هفته برای هر عضله</li>
 <li>هر ست با ۱ تا ۳ تکرار ذخیره؛ حرکات سنگین استراحت ۲–۳ دقیقه، ایزوله ۶۰–۹۰ ثانیه</li>
 <li>اضافه‌بار تدریجی: وقتی همهٔ ست‌ها به سقف تکرار رسید، وزن را ~۲٫۵٪ ببر بالا</li>
 <li>گرم‌کردن: ۵ دقیقه عمومی + ۲ ست سبک حرکت اول؛ دیلود: ۲۴ تا ۳۰ آذر با ۴۰٪ ست کمتر</li>
-<li>تکنیک کنترل‌شده (نزول ۲–۳ ثانیه)، دامنهٔ کامل حرکت</li></ul></div><div id="gyms"></div>
-<div class="card"><h3>عضلات اضافه‌شده</h3><p class="note">تراپز، پشت‌شانه، ساعد، براکیالیس، سرینی، داخل و بیرون ران، مورب‌های شکم و فیله کمر — همه در جلسه‌ها جا گرفته‌اند.</p></div></div>
+<li>تکنیک کنترل‌شده (نزول ۲–۳ ثانیه)، دامنهٔ کامل حرکت</li></ul></div>
+<div class="card"><h3>عضلات اضافه‌شده و حداقل تایم زیبایی</h3>
+<p class="note">برای «زیبایی بیشتر»، این گروه‌ها حداقل این مقدار تایم مستقیم در هفته نیاز دارند:</p>
+<table><tr><th>گروه</th><th>حداقل/هفته</th><th>جا افتاده</th></tr>
+<tr><td>شکم و فیله</td><td>۱۲ دقیقه</td><td class="n">شنبه + پنجشنبه (خانه)</td></tr>
+<tr><td>ساعد</td><td>۸ دقیقه</td><td class="n">شنبه + سه‌شنبه</td></tr>
+<tr><td>کول (تراپز)</td><td>۶ دقیقه</td><td class="n">سه‌شنبه (شراگ)</td></tr>
+<tr><td>گردن</td><td>۵ دقیقه</td><td class="n">سه‌شنبه (اختیاری)</td></tr>
+<tr><td>عضلات ریز (پشت‌شانه، براکیالیس، سرینی، داخل/بیرون ران)</td><td>۱۰ دقیقه</td><td class="n">در جلسات مربوطه</td></tr>
+</table>
+<p class="small" style="margin-top:6px">مجموع حداقل ≈ ۴۱ دقیقه در هفته؛ در جدول هر جلسه «تایم مستقیم» هر حرکت را می‌بینی و سشن در تب امروز، تایم واقعی را اندازه می‌کند.</p></div>
+<div id="gyms"></div>
+</div>
 
 <div class="v" id="food">
-<div class="card"><h3>اهداف روزانه (قد ۱۷۵، وزن ۶۹، سن ۲۸)</h3><ul class="l"><li>کالری: حدود ۲۸۰۰ تا ۳۰۰۰ (تخمین نگهداری ~۲۵۵۰، مازاد ~۲۵۰–۴۰۰)</li><li>پروتئین: ۱۱۰ تا ۱۵۰ گرم (۱٫۶–۲٫۲ گرم به ازای هر کیلو)</li><li>چربی: ۵۵ تا ۷۰ گرم؛ بقیه کربوهیدرات (~۴۰۰ گرم)</li><li>هدف وزنی: ۰٫۲۵ تا ۰٫۵ کیلو افزایش در هفته؛ اگر کمتر بود ~۱۵۰–۲۰۰ کالری اضافه کن</li><li>هر هفته یک بار صبح ناشتا وزن کن و میانگین بگیر</li></ul><p class="note">این اعداد تخمین شروع‌اند، نه حکم قطعی؛ با روند وزن و قدرت اصلاحشان کن.</p></div>
-<div class="card"><h3>وعده‌ها در روز باشگاه</h3><ul class="l"><li>۰۷:۲۵ صبحانه: تخم‌مرغ + نان/جو دوسر + میوه</li><li>۱۰:۳۰ میان‌وعده: مغزها + ماست یا میوه</li><li>۱۲:۰۰ ناهار: برنج/ماکارونی + مرغ/گوشت/ماهی + سالاد</li><li>۱۶:۴۵ پیش‌تمرین: موز + شیر یا نان‌وپنیر (کربوهیدرات سریع)</li><li>۱۹:۳۰ شام بعد باشگاه: ۳۰ تا ۴۰ گرم پروتئین + کربوهیدرات زیاد (برنج، سیب‌زمینی، نان سنگک)</li><li>۲۲:۰۰ قبل خواب: ماست/کشک/شیر</li></ul></div>
-<div class="card"><h3>مکمل‌های با شواهد قوی</h3><p class="note">کراتین مونوهیدرات ۳ تا ۵ گرم روزانه؛ پروتئین وی فقط برای تکمیل پروتئین؛ امگا۳ و ویتامین D در صورت کمبود (با آزمایش). آب کافی: روز تمرین بیشتر.</p></div></div>
+<div class="card"><h3>اهداف روزانه (بر اساس قد/وزن پایه)</h3><div id="foodTargets" class="note"></div></div>
+<div class="card"><h3>وعده‌ها در روز باشگاه</h3><ul class="l" id="mealList"></ul></div>
+<div class="card"><h3>ثبت وعده‌های امروز + درصد رعایت + آب</h3>
+<p class="small" style="margin-bottom:6px">روز باشگاه: هر وعده‌ای که «خوردم و رعایت کردم» را تیک بزن. درصد رعایت = وعده‌های چک‌شده ÷ وعده‌های روز.</p>
+<div id="dayMeals"></div>
+<div class="fld" style="margin-top:8px"><label>آب امروز (لیتر)</label><input type="number" id="dayWater" step="0.25" min="0"></div>
+<div class="gm" id="adhereBox" style="grid-template-columns:repeat(2,1fr)"></div>
+<button class="btn" id="saveDayFood">ذخیرهٔ تغذیهٔ امروز</button></div>
+</div>
+
+<div class="v" id="supp">
+<div class="warn"><b>هشدار پزشکی:</b> سوستانون، استرویید‌ها (مثل M10) و وینستروزول ترکیبات دارویی/استروئیدی هستند. برنامهٔ دقیق دوز، روز و ساعت تزریق را <u>فقط</u> با پزشک ورزشی یا متخصص غدد و بر اساس آزمایش خون (چربی خون، آنزیم کبد، هماتوکریت، هورمون‌ها، فشار) تنظیم و پیگیری کن. برنامه‌های زیر «الگوی پیشنهادی و رایج برای شروع» هستند نه دستور پزشکی؛ با هر علائم غیرعادی (سینه‌درد، سردرد شدید، تنگی‌نفس، تورم ساق، زردی، تغییر خلق) فورا‌ً به پزشک مراجعه کن.</div>
+<div class="card"><h3>مکمل‌های روزانه (چه روز / چه وعده / چه ساعت)</h3>
+<table><tr><th>مکمل</th><th>روز</th><th>وعده / ساعت</th><th>مقدار</th><th>نکته</th></tr>
+<tr><td>کراتین مونوهیدرات</td><td>هر روز</td><td class="n">بعد از تمرین (روز باشگاه) یا با شام روزهای استراحت — ۱۹:۳۰</td><td>۳–۵ گرم</td><td class="n">با مایعات کافی؛ فاز بارگیری لازم نیست، روزی یک‌بار ثابت</td></tr>
+<tr><td>امگا۳</td><td>هر روز</td><td class="n">با ناهار — ۱۲:۳۰ (چربی ناهار جذبش را بالا می‌برد)</td><td>۱–۲ کپسول</td><td class="n">ترجیحا‌ً EPA/DHA بالا</td></tr>
+<tr><td>ویتامین D3</td><td>هر روز</td><td class="n">با ناهار — ۱۲:۳۰ (چربی‌محلول)</td><td>طبق آزمایش (معمولا‌ً ۱۰۰۰–۲۰۰۰ IU)</td><td class="n">با آزمایش خون دوزش را تنظیم کن</td></tr>
+<tr><td>ویتامین C</td><td>هر روز</td><td class="n">با صبحانه — ۰۷:۲۵</td><td>۲۰۰–۵۰۰ mg</td><td class="n">آسیب‌پذیر حرارت؛ با غذای گرم نخور</td></tr>
+<tr><td>B-کمپلکس</td><td>هر روز</td><td class="n">با صبحانه — ۰۷:۲۵ (یا ناهار)</td><td>۱ کپسول</td><td class="n">صبح بخور (بعضی B انرژی می‌دهد و شب خواب را بر هم می‌زند)</td></tr>
+</table>
+<p class="small" style="margin-top:6px">پروتئین وی فقط برای تکمیل پروتئین روز (به‌خصوص بعد تمرین ۱۹:۳۰) — اگر پروتئین غذا کم است.</p></div>
+<div class="card"><h3>الگوی تزریق (پیشنهادی برای شروع — حتماً با پزشک نهایی کن)</h3>
+<table><tr><th>ترکیب</th><th>الگوی رایج شروع</th><th>روز/ساعت</th><th>نکته</th></tr>
+<tr><td>سوستانون (Propionate)</td><td>دوز هر ۲ روز، مقدار را پزشک تعیین می‌کند</td><td class="n">شنبه + دوشنبه + چهارشنبه + جمعه — ساعت ۲۱:۰۰</td><td class="n">نیمه‌عمر کوتاه؛ تزریق‌های مکرر سبک‌تر؛ چرخش محل تزریق؛ از نظر ریکاوری خواب، شب‌ها مناسب‌تر</td></tr>
+<tr><td>استرویید (M10، 10mg/ml)</td><td>معمولا‌ً ۱ تزریق در هفته؛ دوز بر حسب ml و mg توسط پزشک</td><td class="n">شنبه — ساعت ۲۰:۰۰ (یک روز قبل از بالاتنه A)</td><td class="n">حجم ۱۰ ml = سرنج ۱۰cc؛ از دوز خودسرانه پرهیز</td></tr>
+<tr><td>وینستروزول (Winny)</td><td>۱ تزریق در هفته (در دورهٔ حجم/کات)</td><td class="n">دوشنبه — ساعت ۲۰:۰۰</td><td class="n">فاصله ۵–۷ روز با سایر‌ها برای کاهش تداخل هورمونی</td></tr>
+</table>
+<p class="small" style="margin-top:6px">نکات عمومی: سوزن جدید و استریل برای هر تزریق؛ محل‌ها (دلتوئید/گلوتئال) را بچرخان؛ قبل از تزریق پوست را ضدعفونی کن؛ بعد از تزریق ۵ دقیقه فشار ملایم؛ اگر تورم، درد شدید یا عفونت دیدی متوقف کن. <b>ترتیب/فاصله‌ها الگوست، دوز نهایی با پزشک.</b></p></div>
+<div class="card"><h3>تقویم تزریق ۴ هفته‌ای (الگو)</h3><div id="injCal"></div></div>
+</div>
 
 <div class="v" id="rec">
 <div class="card"><h3>خواب</h3><p class="note">۷ تا ۹ ساعت؛ خواب ۲۳:۰۰ تا ۷:۱۵ حدود ۸ ساعت می‌دهد. ساعت ثابت، اتاق تاریک و خنک، بدون صفحه ۳۰ دقیقه قبل. عضله در خواب ساخته می‌شود.</p></div>
-<div class="card"><h3>ریکاوری</h3><ul class="l"><li>۷ تا ۱۰ هزار قدم در روز، پنجشنبه و جمعه پیاده‌روی</li><li>کشش و تحرک مفاصل ۱۰ دقیقه بعد تمرین یا شب</li><li>دیلود هر ۴ تا ۶ هفته</li><li>درد تیز مفصل یا تاندون = توقف و استراحت</li></ul></div>
-<div class="card"><h3>آمپول‌ها</h3><p class="note">برنامهٔ تزریق (دوز، میلی‌لیتر، روز و ساعت) را من نمی‌دهم؛ باید با پزشک ورزشی یا غدد و بر اساس آزمایش خون تنظیم شود. این برنامه مستقل از آن‌ها نوشته شده و جواب می‌دهد.</p></div>
-<div class="card"><h3>آزمایش و علائم هشدار</h3><ul class="l"><li>آزمایش پایه و دوره‌ای با پزشک: چربی خون، آنزیم کبد، هماتوکریت، هورمون‌ها، فشار خون</li><li>فوری به پزشک: سینه‌درد، سردرد شدید، تنگی نفس، تورم یا درد یک ساق، زردی چشم و پوست، تغییر خلق شدید</li></ul></div></div>
+<div class="card"><h3>ریکاوری و آب‌درمانی</h3><ul class="l">
+<li>۷ تا ۱۰ هزار قدم در روز؛ پنجشنبه و جمعه پیاده‌روی</li>
+<li>کشش و تحرک مفاصل ۱۰ دقیقه بعد تمرین یا شب</li>
+<li>دیلود هر ۴ تا ۶ هفته (۲۴–۳۰ آذر)</li>
+<li><b>آب‌درمانی/حمام:</b> بعد از جلسه‌های سنگین (یکشنبه/چهارشنبه پا) → دوش <u>سرد</u> ۱۰–۲۰ ثانیه یا حمام سرد برای کاهش التهاب و درد عضلانی؛ بعد از بالاتنه → حمام <u>داغ</u> کوتاه برای ریلکس و خواب بهتر. از ترکیب‌های شدید و طولانی خودداری؛ در دوران استرویید به‌خاطر حساسیت عروقی ملایم باش.</li>
+<li>درد تیز مفصل یا تاندون = توقف و استراحت</li></ul></div>
+<div class="card"><h3>ثبت ریکاوری امروز</h3><div class="fbtns">
+<div class="fld"><label>کیفیت خواب (۱–۱۰)</label><input type="number" id="r_sleep" min="1" max="10"></div>
+<div class="fld"><label>میزان انرژی (۱–۱۰)</label><input type="number" id="r_energy" min="1" max="10"></div>
+<div class="fld"><label>خستگی (۱ کم – ۱۰ زیاد)</label><input type="number" id="r_fatigue" min="1" max="10"></div>
+<div class="fld"><label>درد عضلانی (۱–۱۰)</label><input type="number" id="r_sore" min="1" max="10"></div>
+<div class="fld"><label>استرس (۱–۱۰)</label><input type="number" id="r_stress" min="1" max="10"></div>
+<div class="fld"><label>انگیزه (۱–۱۰)</label><input type="number" id="r_motiv" min="1" max="10"></div>
+<div class="fld"><label>ضربان قلب استراحت (اختیاری)</label><input type="number" id="r_hrv" min="30" max="120"></div>
+</div><button class="btn" id="saveRec">ذخیرهٔ ریکاوری امروز</button>
+<div id="recReady" style="margin-top:10px"></div></div>
+<div class="card"><h3>آزمایش و علائم هشدار</h3><ul class="l">
+<li>آزمایش پایه و دوره‌ای با پزشک: چربی خون، آنزیم کبد، هماتوکریت، هورمون‌ها، فشار خون</li>
+<li>فوری به پزشک: سینه‌درد، سردرد شدید، تنگی نفس، تورم یا درد یک ساق، زردی چشم و پوست، تغییر خلق شدید</li></ul></div>
+</div>
 
 <div class="v" id="study">
 <div class="card"><h3>دو مسیر یادگیری</h3><table><tr><td>مسیر ۱</td><td>بلاکچین، DeFi، اتریوم، لایه ۲ (رول‌آپ‌ها)</td></tr><tr><td>مسیر ۲</td><td>فیزیک کوانتوم، کامپیوتر کوانتومی، پساکوانتوم و اخبار روز</td></tr></table><p class="note" style="margin-top:6px">شنبه: اتریوم/EVM (شرکت) + مبانی کوانتوم (شب) · یکشنبه: DeFi (شرکت) + الگوریتم‌های Shor و Grover (شب) · چهارشنبه: لایه ۲ (شرکت) + پساکوانتوم و اخبار (شب) · پنجشنبه: بلوک عمیق هر دو مسیر + پروژهٔ بلاکچین · جمعه: مرور اخبار کوانتوم و بلاکچین. دوشنبه و سه‌شنبه به دانشگاه اختصاص دارد؛ کتاب آزاد را در مسیر شرکت↔خانه بخوان.</p></div>
 <div class="card"><h3>روش</h3><p class="note">بلوک‌های ۵۰ دقیقه کار + ۱۰ دقیقه استراحت، بدون نوتیفیکیشن. بعد هر جلسه یک خلاصهٔ ۵ خطی روی کاغذ. هر هفته یک کار عملی کوچک در پروژه یا کد آزمایشی.</p></div>
-<div class="card"><h3>دانشگاه و شرکت (ترم اول)</h3><p class="note">دوشنبه: کلاس ۸–۱۰، ۱۰–۱۲، ۱۲–۱۴. سه‌شنبه: کلاس ۱۶–۱۸ و ۱۸–۲۰. شرکت ۸:۳۰ تا ۱۷:۳۰ است، پس هر دو روز با ساعت کار تداخل دارد: دوشنبه باید ساعت کاری به بعد از ظهر منتقل شود (۱۵–۱۹) و سه‌شنبه حدود ساعت ۱۵:۱۵ خارج شوی. این‌ها را با مدیر یا منابع انسانی (مرخصی ساعتی یا ساعت کار منعطف) هماهنگ کن؛ بدون توافق، این دو روز اجرا نمی‌شود.</p></div></div>
+<div class="card"><h3>دانشگاه و شرکت (ترم اول)</h3><p class="note">دوشنبه: کلاس ۸–۱۰، ۱۰–۱۲، ۱۲–۱۴. سه‌شنبه: کلاس ۱۶–۱۸ و ۱۸–۲۰. شرکت ۸:۳۰ تا ۱۷:۳۰ است، پس هر دو روز با ساعت کار تداخل دارد: دوشنبه باید ساعت کاری به بعد از ظهر منتقل شود (۱۵–۱۹) و سه‌شنبه حدود ساعت ۱۵:۱۵ خارج شوی. این‌ها را با مدیر یا منابع انسانی (مرخصی ساعتی یا ساعت کار منعطف) هماهنگ کن؛ بدون توافق، این دو روز اجرا نمی‌شود.</p></div>
+</div>
 
 <div class="v" id="week"><div id="wk"></div></div>
 
-<div class="v" id="stats"><div class="stats" id="rings"></div>
+<div class="v" id="stats">
+<div class="stats" id="rings"></div>
 <div class="card"><h3>این هفته (درصد انجام هر روز)</h3><div id="c1"></div></div>
 <div class="card"><h3>روند آذر</h3><div id="c2"></div></div>
 <div class="card"><h3>به تفکیک دسته (تا امروز)</h3><div id="c3"></div></div>
-<div class="card"><h3>باشگاه این هفته</h3><div id="gymw" class="note"></div></div></div>
+<div class="card"><h3>باشگاه این هفته</h3><div id="gymw" class="note"></div></div>
+<div class="card"><h3>Body Composition — وضعیت و تغییرات بدن</h3><div id="bc1"></div><div id="bc2" class="note" style="margin-top:8px"></div><div class="phts" id="photoGrid"></div></div>
+<div class="card"><h3>Performance — عملکرد و قدرت</h3><div id="pf1"></div><div id="pf2" class="note" style="margin-top:8px"></div></div>
+<div class="card"><h3>Nutrition — تغذیه و مدیریت انرژی</h3><div id="nu1"></div><div id="nu2" class="note" style="margin-top:8px"></div></div>
+<div class="card"><h3>Recovery — ریکاوری و آمادگی</h3><div id="re1"></div><div id="re2" class="note" style="margin-top:8px"></div></div>
+<div class="card"><h3>هوش پیشرفت (Progression Intelligence)</h3><div id="intel" class="note"></div></div>
+</div>
+
+<div id="sessModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:50;padding:14px;overflow:auto">
+<div style="max-width:720px;margin:0 auto;background:var(--bg);border:1px solid var(--bd);border-radius:16px;padding:14px">
+<div class="hd"><div><h3 id="sessTitle">سشن</h3><span class="note" id="sessSub"></span></div><button class="ghost" id="sessClose">بستن ✕</button></div>
+<div class="gm" id="sessWt" style="grid-template-columns:repeat(2,1fr)"></div>
+<div id="sessMeals"></div>
+<div id="sessBody"></div>
+<div id="sessMini"></div>
+<p class="small" style="margin:6px 0">هر ست: وزن (kg) · تکرار · RIR (تکرار باقی‌مانده تا ناتوانی). رکورد (بیشترین ۱RM تخمینی) خودکار ذخیره و علامت PR می‌خورد. تایمر استراحت با دکمهٔ «استراحت».</p>
+<button class="btn" id="sessSave">ذخیرهٔ سشن</button>
+</div></div>
 
 <script>
+/* ==================== تاریخ / داده‌ها ==================== */
 const A1=new Date(2026,10,22),FA=['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
 const K=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const TODAY_K=K(new Date());
 const DAYS=[];for(let i=0;i<30;i++){const d=new Date(A1);d.setDate(A1.getDate()+i);DAYS.push({d,p:i+1,k:K(d),w:d.getDay()})}
 const C={w:'var(--w)',l:'var(--l)',g:'var(--g)',f:'var(--f)',h:'var(--h)',r:'var(--r)',s:'var(--s)',u:'var(--u)'};
 const CN={w:'کار',l:'مطالعه',g:'بدنسازی',f:'خانواده',h:'عادات و تغذیه',r:'مسیر/استراحت',s:'خواب',u:'دانشگاه'};
@@ -91,43 +241,396 @@ const T={6:gd(6,'بالاتنه A'),0:gd(0,'پایین‌تنه A'),2:gd(2,'با
 1:base(1,[['17:00–17:45','r','مسیر به خانه'],['18:30–20:30','l','بلوک عمیق: پروژهٔ گواهی سپرده + ریسرچ بیزینس Web3'],['20:30–21:00','h','شام (پروتئین + کربوهیدرات)']]).concat(night),
 4:[['07:45','h','بیدار، آب، صبحانه کامل'],['08:30–09:15','g','پیاده‌روی + شکم و فیله در خانه'],['10:00–13:00','u','دانشگاه (جدول هنوز مشخص نیست)'],['13:00–14:00','h','ناهار'],['14:30–17:00','l','بلاکچین عمیق: دوره + پروژه'],['17:30–21:00','f','همسر و خانواده'],['22:00','h','میان‌وعدهٔ قبل خواب'],['22:15–22:50','h','مراقبه، موزیک، نوشتن'],['23:00','s','خواب']],
 5:[['08:00','h','بیدار، صبحانه'],['09:00–11:00','l','دوره‌دیدن سبک (DeFi / کوانتوم)'],['11:00–12:30','g','پیاده‌روی سبک'],['13:00','h','ناهار'],['15:00–18:00','f','بیرون با همسر'],['19:00–20:00','l','برنامه‌ریزی هفتهٔ بعد'],['22:15–22:50','h','مراقبه، موزیک، نوشتن'],['23:00','s','خواب']]};
-const G=[['شنبه — بالاتنه A','سینه + زیربغل',[['پرس سینه هالتر','۴×۶–۸','شانه عقب، پایین تا سینه'],['بارفیکس / لت سیم‌کش','۴×۸–۱۰','آرنج به پایین، نه کشیدن با کمر'],['پرس بالاسینه دمبل','۳×۸–۱۰','شیب ۳۰ درجه'],['روئینگ تکیه‌گاه‌دار','۳×۸–۱۰','تیغه‌ها را جمع کن'],['نشر جانب','۳×۱۲–۱۵','کنترل‌شده'],['پشت‌بازو سیم‌کش','۳×۱۰–۱۲',''],['جلوبازو هالتر EZ','۳×۸–۱۰','بدون تاب'],['کرانچ سیم‌کش','۳×۱۲–۱۵','گرد کردن ستون فقرات']]],
-['یکشنبه — پایین‌تنه A','پا + ساق + شکم',[['اسکات','۴×۶–۸','عمق موازی یا بیشتر'],['پرس پا','۳×۱۰–۱۲',''],['ددلیفت رومانیایی','۳×۸–۱۰','کمر صاف، لگن عقب'],['جلو پا دستگاه','۳×۱۲–۱۵',''],['پشت پا نشسته','۳×۱۰–۱۲',''],['ساق ایستاده','۴×۱۰–۱۵','مکث بالا'],['آویزان پا بالا / شکم سیم‌کش','۳×۱۲–۱۵','']]],
-['سه‌شنبه — بالاتنه B','سرشانه + پشت‌شانه + کول + بازو + ساعد',[['پرس سرشانه','۴×۶–۸',''],['رو کابل / تی‌بار','۴×۸–۱۰',''],['پرس سینه دمبل (شیب کم)','۳×۱۰–۱۲',''],['لت دست‌جمع / پول‌اور','۳×۱۰–۱۲',''],['ریورس فلای (پشت‌شانه)','۴×۱۲–۱۵','سبک و دقیق'],['شراگ دمبل (تراپز)','۳×۱۰–۱۲',''],['جلوبازو چکشی + پشت‌بازو بالاسر','۳×۱۰–۱۲',''],['رِیست کِرل / معکوس (ساعد)','۳×۱۲–۱۵','']]],
-['چهارشنبه — پایین‌تنه B','پشت پا + فیله + ساق',[['ددلیفت / تراپ‌بار','۳×۴–۶','سنگین‌ترین حرکت هفته'],['هاک اسکات / جلو اسکات','۳×۸–۱۰',''],['لانج بلغاری','۳×۱۰ هر پا',''],['هیپ‌تراست','۳×۸–۱۲','قفل کامل لگن'],['پشت پا خوابیده','۳×۱۰–۱۲',''],['هایپراکستنشن (فیله)','۳×۱۲–۱۵','تا خط صاف، نه بیشتر'],['ساق نشسته','۴×۱۲–۱۵',''],['ادداکتور/اَبداکتور + چرخش سیم‌کش','۲–۳×۱۲–۱۵','']]]];
-document.getElementById('gyms').innerHTML=G.map(g=>`<div class="card"><h3>${g[0]} <span class="pill">${g[1]}</span></h3><table><tr><th>حرکت</th><th>ست×تکرار</th><th>نکته</th></tr>${g[2].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2]}</td></tr>`).join('')}</table></div>`).join('');
-const nm=[[6,'شنبه (باشگاه)'],[0,'یکشنبه (باشگاه)'],[1,'دوشنبه (دانشگاه)'],[2,'سه‌شنبه (دانشگاه + باشگاه)'],[3,'چهارشنبه (باشگاه)'],[4,'پنجشنبه'],[5,'جمعه']];
-document.getElementById('wk').innerHTML=nm.map(n=>`<div class="card"><h3>${n[1]}</h3><table>${T[n[0]].map(r=>`<tr><td style="direction:ltr;text-align:right;color:var(--dim)">${r[0]}</td><td style="color:var(--tx);white-space:normal"><span style="color:${C[r[1]]}">●</span> ${r[2]}</td></tr>`).join('')}</table></div>`).join('');
 T[1]=[['06:45','h','بیدار، آب، صبحانه (تخم‌مرغ + نان/جو + میوه)'],['07:15–07:50','r','مسیر تا دانشگاه (کتاب آزاد)'],['08:00–10:00','u','دانشگاه: کلاس ۱'],['10:00–12:00','u','دانشگاه: کلاس ۲ (میان‌وعده: مغزها + میوه)'],['12:00–14:00','u','دانشگاه: کلاس ۳'],['14:00–14:45','h','ناهار (برنج + پروتئین + سالاد)'],['14:45–15:15','r','مسیر به شرکت (کتاب آزاد)'],['15:15–19:00','w','شرکت (ساعت جابه‌جاشده؛ نیاز به هماهنگی)'],['19:00–19:30','r','مسیر به خانه (کتاب آزاد)'],['19:45','h','شام (پروتئین + کربوهیدرات)'],['20:30–21:15','l','مرور سبک: اخبار کوانتوم و بلاکچین'],['21:15–22:00','f','همسر و خانواده'],['22:00','h','میان‌وعدهٔ قبل خواب'],['22:15–22:50','h','مراقبه، موزیک آرام، نوشتن روی کاغذ'],['23:00','s','خواب']];
 T[2]=[['07:15','h','بیدار، آب، صبحانه'],['07:50–08:30','r','مسیر تا شرکت (کتاب آزاد)'],['08:30–10:30','w','کار / تسک‌ها'],['10:30–10:45','h','میان‌وعده'],['10:45–12:00','w','کار / تسک‌ها'],['12:00–12:30','h','ناهار'],['12:30–15:15','w','کار؛ خروج زودتر برای کلاس (نیاز به هماهنگی)'],['15:15–16:00','r','مسیر به دانشگاه + پیش‌تمرین سبک (موز + شیر)'],['16:00–18:00','u','دانشگاه: کلاس ۴'],['18:00–18:10','h','ساندویچ پروتئینی بین کلاس‌ها'],['18:10–20:00','u','دانشگاه: کلاس ۵'],['20:30–21:45','g','باشگاه: بالاتنه B (فقط اگر باشگاه تا ۲۲ باز است)'],['22:15','h','خانه، دوش، شام بعد باشگاه'],['23:15','s','خواب (کمی دیرتر)']];
 T[4]=[['07:45','h','بیدار، آب، صبحانه کامل'],['08:30–09:15','g','پیاده‌روی + شکم و فیله در خانه'],['10:00–12:30','l','بلوک عمیق: بلاکچین/DeFi/لایه ۲ و پروژه'],['12:30–13:30','h','ناهار'],['14:00–15:00','l','کوانتوم: مطالعه و اخبار'],['15:30–19:00','f','خرید، کافه و بیرون با همسر'],['19:30','h','شام'],['20:30–22:00','f','تفریح و بیرون'],['22:00','h','میان‌وعدهٔ قبل خواب'],['22:15–22:50','h','مراقبه، موزیک، نوشتن'],['23:30','s','خواب']];
 T[5]=[['08:00','h','بیدار، صبحانه'],['09:00–10:30','l','مرور اخبار کوانتوم و بلاکچین + کتاب'],['10:30–12:30','f','کارهای خانه و خرید'],['13:00','h','ناهار'],['15:00–19:00','f','کافه، پارک و بیرون با همسر'],['19:30','h','شام'],['20:00–21:30','f','تفریح و خانواده'],['21:30–22:15','l','برنامه‌ریزی هفتهٔ بعد'],['22:15–22:50','h','مراقبه، موزیک، نوشتن'],['23:00','s','خواب']];
-let S={},sel,doc=null;const today=()=>DAYS.find(x=>x.k===K(new Date()))||DAYS[0];sel=today().k;
+
+/* ==================== برنامهٔ سشن‌ها ==================== */
+const SESSIONS={
+6:{name:'شنبه — بالاتنه A',parts:'سینه + زیربغل + بازو + شکم',ex:[
+['پرس سینه هالتر','compound',4,[6,8],'chest'],['بارفیکس / لت سیم‌کش','compound',4,[8,10],'lats'],
+['پرس بالاسینه دمبل','compound',3,[8,10],'chest'],['روئینگ تکیه‌گاه‌دار','compound',3,[8,10],'lats'],
+['نشر جانب','iso',3,[12,15],'shoulders'],['پشت‌بازو سیم‌کش','iso',3,[10,12],'triceps'],
+['جلوبازو هالتر EZ','iso',3,[8,10],'biceps'],['کرانچ سیم‌کش','iso',3,[12,15],'abs']]},
+0:{name:'یکشنبه — پایین‌تنه A',parts:'پا + ساق + شکم',ex:[
+['اسکات','compound',4,[6,8],'legs'],['پرس پا','compound',3,[10,12],'legs'],
+['ددلیفت رومانیایی','compound',3,[8,10],'glutes'],['جلو پا دستگاه','iso',3,[12,15],'quads'],
+['پشت پا نشسته','iso',3,[10,12],'hamstrings'],['ساق ایستاده','iso',4,[10,15],'calves'],
+['آویزان پا بالا / شکم سیم‌کش','iso',3,[12,15],'abs']]},
+2:{name:'سه‌شنبه — بالاتنه B',parts:'سرشانه + پشت‌شانه + کول + بازو + ساعد',ex:[
+['پرس سرشانه','compound',4,[6,8],'shoulders'],['رو کابل / تی‌بار','compound',4,[8,10],'lats'],
+['پرس سینه دمبل (شیب کم)','compound',3,[10,12],'chest'],['لت دست‌جمع / پول‌اور','compound',3,[10,12],'lats'],
+['ریورس فلای (پشت‌شانه)','iso',4,[12,15],'rear'],['شراگ دمبل (تراپز/کول)','iso',3,[10,12],'traps'],
+['جلوبازو چکشی + پشت‌بازو بالاسر','iso',3,[10,12],'arms'],['رِیست کِرل / معکوس (ساعد)','iso',3,[12,15],'forearms']]},
+3:{name:'چهارشنبه — پایین‌تنه B',parts:'پشت پا + فیله + ساق',ex:[
+['ددلیفت / تراپ‌بار','compound',3,[4,6],'glutes'],['هاک اسکات / جلو اسکات','compound',3,[8,10],'quads'],
+['لانج بلغاری','compound',3,[10,10],'legs'],['هیپ‌تراست','compound',3,[8,12],'glutes'],
+['پشت پا خوابیده','iso',3,[10,12],'hamstrings'],['هایپراکستنشن (فیله)','iso',3,[12,15],'lowerback'],
+['ساق نشسته','iso',4,[12,15],'calves'],['ادداکتور/اَبداکتور + چرخش سیم‌کش','iso',3,[12,15],'inner']]},
+4:{name:'پنجشنبه — شکم و فیله (خانه)',parts:'شکم + فیله + ساعد',ex:[
+['پلانک','iso',3,[40,60],'abs'],['کرانچ','iso',3,[15,20],'abs'],
+['هایپراکستنشن','iso',3,[12,15],'lowerback'],['معکوس (ساعد)','iso',3,[12,15],'forearms']]}
+};
+const MINI=[['کمک زیربغل (Low Pulley)','lats',2,[10,12],60],['فلای زیربغل (Cable)','lats',2,[12,15],60],
+['هایپراکستنشن','lowerback',3,[12,15],45],['شراگ','traps',3,[10,12],60],
+['رِیست کِرل','forearms',3,[12,15],45],['کِرل معکوس','forearms',3,[12,15],45],
+['گردن دمبل (جلو)','neck',3,[12,15],45],['گردن سیم‌کش','neck',3,[12,15],45],
+['فلای پشت‌شانه','rear',3,[12,15],45],['نشر جانب دمبل','shoulders',3,[12,15],60],
+['جلوبازو چکشی','biceps',3,[10,12],60],['پشت‌بازو کابل','triceps',3,[10,12],60]];
+
+/* ==================== ذخیره‌سازی ==================== */
+let S={},doc=null;
+function save(){try{localStorage.setItem('planner_v3',JSON.stringify(S))}catch(e){}if(doc)doc.set({s:JSON.stringify(S)}).catch(()=>{})}
+function load(){try{const v=JSON.parse(localStorage.getItem('planner_v3')||'null');if(v)return v}catch(e){}
+return {base:{age:28,ht:175,sex:'male',exp:'intermediate',goal:'bulking',days:4,act:1.55,sleep:8,injury:''}}}
+S=load();
+S.base=Object.assign({age:28,ht:175,sex:'male',exp:'intermediate',goal:'bulking',days:4,act:1.55,sleep:8,injury:''},S.base||{});
+S.check=S.check||{};S.meas=S.meas||[];S.food=S.food||{};S.sessions=S.sessions||{};S.rec=S.rec||{};
+
+/* ==================== نمودار ==================== */
+const nf=n=>(n==null||isNaN(n))?'—':(+n).toLocaleString('fa-IR',{maximumFractionDigits:1});
+function ring(p,l,col){const r=34,c=2*Math.PI*r;col=col||'var(--ac)';return `<div class="card"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--bd)" stroke-width="8"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="var(--tx)">${p}%</text></svg><div class="note">${l}</div></div>`}
+function lineChart(pts,W,H,col,yMin,yMax,unit){W=W||300;H=H||110;col=col||'var(--ac)';
+if(!pts||!pts.length)return '<span class="note">هنوز داده‌ای نیست</span>';
+yMin=yMin==null?Math.min.apply(null,pts.map(p=>p[1])):yMin;yMax=yMax==null?Math.max.apply(null,pts.map(p=>p[1])):yMax;
+if(yMax===yMin)yMax=yMin+1;
+const X=i=>8+i*((W-16)/Math.max(1,pts.length-1)),Y=v=>(H-18)-((v-yMin)/(yMax-yMin))*(H-36);
+let s=`<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="0" y1="${H-18}" x2="${W}" y2="${H-18}" stroke="var(--bd)"/>`;
+s+=`<line x1="0" y1="${Y(yMax)}" x2="${W}" y2="${Y(yMax)}" stroke="var(--bd)" stroke-dasharray="3"/><text x="4" y="${Y(yMax)-3}" font-size="9" fill="var(--dim)">${nf(yMax)}${unit||''}</text>`;
+if(pts.length>1)s+=`<polyline fill="none" stroke="${col}" stroke-width="2" points="${pts.map(p=>X(p[0]).toFixed(1)+','+Y(p[1]).toFixed(1)).join(' ')}"/>`;
+pts.forEach(p=>s+=`<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="2.6" fill="${col}"/>`);
+return s+'</svg>'}
+function barChart(items,W,H){W=W||300;H=H||110;const bw=items.length>1?Math.floor((W-16)/items.length*0.6):40;
+let s=`<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="0" y1="${H-18}" x2="${W}" y2="${H-18}" stroke="var(--bd)"/>`;
+items.forEach((it,i)=>{const x=8+i*((W-16)/items.length),bh=Math.max(0,(it.v||0)*((H-36)/Math.max(1,100)));
+s+=`<rect x="${x}" y="${H-18-bh}" width="${bw}" height="${bh}" rx="4" fill="${it.c||'var(--ac)'}"/><text x="${x+bw/2}" y="${H-20-bh}" text-anchor="middle" font-size="9" fill="var(--dim)">${it.v||''}</text><text x="${x+bw/2}" y="${H-5}" text-anchor="middle" font-size="9" fill="var(--dim)">${it.l}</text>`});
+return s+'</svg>'}
+
+/* ==================== روز / چک‌لیست ==================== */
+let sel=(DAYS.find(x=>x.k===TODAY_K)?TODAY_K:DAYS[0].k);
+const today=()=>DAYS.find(x=>x.k===TODAY_K)||DAYS[0];
 const items=d=>T[d.w].map((it,i)=>({id:i,t:it[0],c:it[1],x:it[2]}));
-const pct=d=>{const it=items(d),s=S[d.k]||{};return Math.round(it.filter(i=>s[i.id]).length/it.length*100)};
-function save(){try{localStorage.setItem('azar2',JSON.stringify(S))}catch(e){}if(doc)doc.set({s:JSON.stringify(S)}).catch(()=>{})}
+const pct=d=>{const it=items(d),s=S.check[d.k]||{};return Math.round(it.filter(i=>s[i.id]).length/it.length*100)};
 const gymW={6:1,0:1,2:1,3:1};
-function render(){const day=DAYS.find(x=>x.k===sel),it=items(day),s=S[day.k]||{};
-dt.textContent=FA[day.w]+'، '+day.p+' آذر ۱۴۰۵'+(day.k===today().k?' (امروز)':'');ds.textContent=day.w===4?'شرکت و باشگاه تعطیل':gymW[day.w]?'روز باشگاه':'بدون باشگاه';pf.style.width=pct(day)+'%';
-list.innerHTML=it.map(i=>`<label class="row ${s[i.id]?'done':''}" data-i="${i.id}"><input type="checkbox" class="chk" style="--c:${C[i.c]}" ${s[i.id]?'checked':''}><div style="flex:1"><b>${i.x}</b></div><div class="t">${i.t}</div></label>`).join('');
-document.querySelectorAll('#list .row').forEach(r=>r.querySelector('input').onchange=e=>{(S[day.k]=S[day.k]||{})[r.dataset.i]=e.target.checked;save();render()});
+function gymDayCard(day){
+if(!gymW[day.w])return '';
+const sd=S.sessions[day.k]||{};
+const done=sd.t1&&sd.t1>0;
+const meals=sd.meals?Object.values(sd.meals).filter(Boolean).length:0;
+return `<div style="border:1px solid var(--bd);border-radius:12px;padding:10px;margin:10px 0;background:var(--bg)">
+<div class="hd"><b style="font-size:14px">🏋️ سشن ${SESSIONS[day.w].name}</b><button class="btn" data-sess="${day.k}">${done?'ادامهٔ سشن':'شروع سشن'}</button></div>
+<div class="gm" style="grid-template-columns:repeat(3,1fr)">
+<div><b class="small">${nf(sd.t0)}→${nf(sd.t1)}</b><span>وزن ورودی/خروجی kg</span></div>
+<div><b>${done?Math.round(meals/6*100):'—'}٪</b><span>رعایت وعده‌ها</span></div>
+<div><b>${nf(sd.vol?Math.round(sd.vol/1000):'')}</b><span>حجم (kg·ست)</span></div>
+</div></div>`}
+function render(){
+const day=DAYS.find(x=>x.k===sel)||DAYS[0],s=S.check[day.k]||{};
+dt.textContent=FA[day.w]+'، '+day.p+' آذر ۱۴۰۵'+(day.k===TODAY_K?' (امروز)':'');
+ds.textContent=day.w===4?'شرکت و باشگاه تعطیل':gymW[day.w]?'روز باشگاه':'بدون باشگاه';
+pf.style.width=pct(day)+'%';
+gymDayBox.innerHTML=gymDayCard(day);
+list.innerHTML=items(day).map(i=>`<label class="row ${s[i.id]?'done':''}" data-i="${i.id}"><input type="checkbox" class="chk" style="--c:${C[i.c]}" ${s[i.id]?'checked':''}><div style="flex:1"><b>${i.x}</b></div><div class="t">${i.t}</div></label>`).join('');
+document.querySelectorAll('#list .row').forEach(r=>r.querySelector('input').onchange=e=>{S.check=S.check||{};(S.check[day.k]=S.check[day.k]||{})[r.dataset.i]=e.target.checked;save();render()});
 let h=['ش','ی','د','س','چ','پ','ج'].map(x=>`<div>${x}</div>`).join('');for(let i=0;i<(DAYS[0].w+1)%7;i++)h+='<div></div>';
-DAYS.forEach(d=>h+=`<div class="d ${d.k===sel?'sel':''} ${d.k===today().k?'today':''}" data-k="${d.k}"><span class="ring" style="--p:${pct(d)}"></span>${d.p}</div>`);cal.innerHTML=h;
-document.querySelectorAll('#cal .d').forEach(e=>e.onclick=()=>{sel=e.dataset.k;render();scrollTo({top:0,behavior:'smooth'})});stats()}
-function ring(p,l){const r=34,c=2*Math.PI*r;return `<div class="card"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--bd)" stroke-width="8"/><circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--ac)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-p/100)}" transform="rotate(-90 42 42)"/><text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="var(--tx)">${p}%</text></svg><div class="note">${l}</div></div>`}
-function stats(){const t=today(),now=new Date(),up=DAYS.filter(d=>d.d<=now||d.k===t.k);const avg=a=>a.length?Math.round(a.reduce((s,d)=>s+pct(d),0)/a.length):0;
-const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));const wk=up.filter(d=>d.d>=ws);
+DAYS.forEach(d=>h+=`<div class="d ${d.k===sel?'sel':''} ${d.k===TODAY_K?'today':''}" data-k="${d.k}"><span class="ring" style="--p:${pct(d)}"></span>${d.p}</div>`);
+cal.innerHTML=h;
+document.querySelectorAll('#cal .d').forEach(e=>e.onclick=()=>{sel=e.dataset.k;render();scrollTo({top:0,behavior:'smooth'})});
+document.querySelectorAll('[data-sess]').forEach(b=>b.onclick=()=>openSession(b.dataset.sess));
+renderFood();renderBody();renderRec();stats();
+}
+
+/* ==================== بدن (BMI + اندازه‌گیری) ==================== */
+const m_={wt:'m_wt',belly:'m_belly',waist:'m_waist',chest:'m_chest',arm:'m_arm',fore:'m_fore',thigh:'m_thigh',calf:'m_calf',fat:'m_fat'};
+function lastWt(){for(let i=S.meas.length-1;i>=0;i--){if(S.meas[i].wt)return S.meas[i].wt}return S.base.wt||69}
+function bmi(){const h=S.base.ht,w=lastWt();return h&&w?w/((h/100)**2):null}
+function estFat(){const h=S.base.ht,ag=S.base.age||0,sex=S.base.sex;
+if(!h)return null;
+const b=(sex==='male'?49.27:10.94)-(sex==='male'?0.1006:0.1393)*ag;
+const bm=bmi();
+let p=(sex==='male')?1.2*bm-0.16*ag+b:(h*0.74)-0.063*h+b;
+return Math.max(1,Math.min(70,p))}
+function fillBase(){const b=S.base;b_age.value=b.age;b_ht.value=b.ht;b_sex.value=b.sex;b_exp.value=b.exp;b_goal.value=b.goal;b_days.value=b.days;b_act.value=b.act;b_sleep.value=b.sleep;b_inj.value=b.injury||''}
+function renderBody(){
+fillBase();
+const lastMeas=S.meas.length?S.meas[S.meas.length-1]:null;
+const bm=bmi(),ef=lastMeas&&lastMeas.fat?lastMeas.fat:estFat();
+bmiBox.innerHTML=[
+['BMI',bm?bm.toFixed(1):'—',bm?(bm<18.5?'لاغر':bm<25?'عادی':bm<30?'اضافه‌وزن':'چاق'):''],
+['وزن آخر',lastMeas?nf(lastMeas.wt)+' kg':'—',lastMeas?'آخرین ثبت':'ثبت کن'],
+['چربی تخمینی',ef?nf(ef)+'٪':'—',ef?(ef<15?'خوب':ef<20?'عادی':'بالا'):''],
+['دور کمر',lastMeas?nf(lastMeas.waist)+' cm':'—','']
+].map(x=>`<div><b>${x[1]}</b><span>${x[0]}${x[2]?' · '+x[2]:''}</span></div>`).join('');
+if(lastMeas){Object.keys(m_).forEach(k=>{const el=document.getElementById(m_[k]);if(el)el.value=lastMeas[k]||''})}
+measAna.innerHTML=measAnalysis()||'هنوز اندازه‌گیری ثبت نشده.';
+photoGrid.innerHTML=lastMeas?['f','s','b'].map((k,i)=>lastMeas.photo&&lastMeas.photo[k]?`<figure><img src="${lastMeas.photo[k]}" alt=""><figcaption>آخرین · ${['جلو','کنار','پشت'][i]}</figcaption></figure>`:'').join('')||'<span class="note">عکسی ثبت نشده.</span>':'<span class="note">با اولین اندازه‌گیری، عکس‌ها اینجا نمایش داده می‌شوند.</span>';
+}
+function measAnalysis(){
+const m=S.meas;if(m.length<2)return '';
+const now=new Date();now.setHours(0,0,0,0);
+const cutoff=new Date(now);cutoff.setDate(now.getDate()-28);
+const recent=m.filter(x=>x.k>=K(cutoff));
+if(recent.length<2)return 'برای تحلیل، حداقل ۲ ثبت در ۴ هفته اخیر لازم است.';
+const a=recent[0],b=recent[recent.length-1];
+const d=(k)=>(b[k]!=null&&a[k]!=null)?(b[k]-a[k]):null;
+const parts=[];const dw=d('wt'),da=d('arm'),dwai=d('waist');
+if(dw!=null)parts.push('وزن '+(dw>=0?'+':'')+nf(dw)+' کیلو');
+if(da!=null)parts.push('دور بازو '+(da>=0?'+':'')+nf(da)+' سانتی‌متر');
+if(dwai!=null)parts.push('دور کمر '+(Math.abs(dwai)<0.5?'تقریبا‌ً ثابت مانده':(dwai>=0?'+':'')+nf(dwai)+' سانتی‌متر'));
+let concl='';
+if(S.base.goal==='bulking'&&dw>0&&dwai!=null&&dwai<0.5)concl=' این تغییرات می‌تواند با افزایش وزن همراه با رشد عضلانی سازگار باشد، اما به‌تنهایی رشد عضله را اثبات نمی‌کند.';
+if(S.base.goal==='bulking'&&dw>0&&dwai!=null&&dwai>1)concl=' وزن و کمر هر دو بالا رفته؛ احتمال ترکیب رشد عضله + چربی. پروتئین و کالری را کنترل و تمرینات شکم را جدی بگیر.';
+if(S.base.goal==='cutting'&&dw<0&&dwai!=null&&dwai>0.5)concl=' وزن افتاده اما کمر بالا رفته؛ ممکن است عضله در حال از دست رفتن باشد. پروتئین و شدت تمرین را بالا ببر.';
+return parts.length?('در ۴ هفته اخیر: '+parts.join('، ')+'.'+concl):''}
+/* ==================== تغذیه روز ==================== */
+const MEALS_GYM=['صبحانه','میان‌وعدهٔ صبح','ناهار','پیش‌تمرین','شام بعد باشگاه','قبل خواب'];
+const MEALS_REST=['صبحانه','میان‌وعدهٔ صبح','ناهار','میان‌وعدهٔ عصر','شام','قبل خواب'];
+const FOOD_TIMES={
+'۶':{'صبحانه':'۰۷:۲۵','میان‌وعدهٔ صبح':'۱۰:۳۰','ناهار':'۱۲:۰۰','پیش‌تمرین':'۱۶:۴۵','شام بعد باشگاه':'۱۹:۳۰','قبل خواب':'۲۲:۰۰'},
+'۴':{'صبحانه':'۰۷:۴۵','میان‌وعدهٔ صبح':'۱۰:۳۰','ناهار':'۱۳:۰۰','شام':'۱۹:۳۰','قبل خواب':'۲۲:۰۰'}};
+function renderFoodTargets(){
+const b=S.base,wt=lastWt();
+const bmr=(b.sex==='male')?10*wt+6.25*b.ht-5*(b.age||28)+5:10*wt+6.25*b.ht-5*(b.age||28)-161;
+const tdee=bmr*(b.act||1.55);
+const goal=b.goal;
+const cal=goal==='bulking'?Math.round((tdee+300)/50)*50:goal==='cutting'?Math.round((tdee-400)/50)*50:Math.round(tdee/50)*50;
+const prot=Math.round(wt*(goal==='cutting'?2.2:2.0));
+const fat=Math.round(wt*0.9);
+const carb=Math.max(0,Math.round((cal-prot*4-fat*9)/4));
+foodTargets.innerHTML=`<ul class="l">
+<li>کالری: حدود ${nf(cal)} (تخمین نگهداری ~${nf(tdee)}${goal==='bulking'?', مازاد +۳۰۰':goal==='cutting'?', کسری −۴۰۰':''})</li>
+<li>پروتئین: ${nf(prot)} گرم (${nf(wt?(prot/wt):0)} g به ازای هر کیلو)</li>
+<li>چربی: ${nf(fat)} گرم؛ کربوهیدرات: ${nf(carb)} گرم</li>
+<li>هدف وزنی: ${goal==='bulking'?'۰٫۲۵ تا ۰٫۵ کیلو افزایش در هفته':goal==='cutting'?'۰٫۵ تا ۱ کیلو کاهش در هفته':'ثبات وزن'}؛ اگر روند خلاف هدف بود، کالری را ±۱۵۰–۲۰۰ تنظیم کن</li>
+</ul><p class="note">این اعداد تخمین شروع‌اند، نه حکم قطعی؛ با روند وزن و قدرت اصلاحشان کن.</p>`;
+}
+function renderFood(){
+renderFoodTargets();
+const day=today();
+const isGym=!!gymW[day.w];
+const meals=isGym?MEALS_GYM:MEALS_REST;
+const times=isGym?(FOOD_TIMES['۶']||{}):{};
+mealList.innerHTML=meals.map(m=>`<li>${m}${times[m]?': '+times[m]:''}</li>`).join('');
+const fk=isGym?'gy':'rest';
+const df=S.food[day.k]||{};
+dayMeals.innerHTML=meals.map((m,i)=>`<label class="row"><input type="checkbox" class="chk" style="--c:var(--h)" data-mi="${i}" ${df.meals&&df.meals[i]?'checked':''}><div style="flex:1"><b>${m}</b>${times[m]?` <span class="t">${times[m]}</span>`:''}</div></label>`).join('');
+document.querySelectorAll('#dayMeals .chk').forEach(c=>c.onchange=e=>{S.food=S.food||{};df=S.food[day.k]=S.food[day.k]||{};df.meals=df.meals||{};df.meals[c.dataset.mi]=e.target.checked;save();renderFood()});
+const dayWaterEl=dayWater;if(dayWaterEl)dayWaterEl.value=df.water||'';
+const done=df.meals?meals.filter((m,i)=>df.meals[i]).length:0;
+const ad=Math.round(done/meals.length*100);
+adhereBox.innerHTML=`<div><b class="${ad>=80?'ok':ad>=50?'mid':'bad'}">${ad}٪</b><span>رعایت وعده‌های امروز (${done}/${meals.length})</span></div>
+<div><b>${nf(df.water||0)} L</b><span>آب امروز</span></div>`;
+}
+document.addEventListener('change',e=>{if(e.target.id==='dayWater'){const day=today(),df=S.food[day.k]=S.food[day.k]||{};df.water=+e.target.value;save();renderFood()}});
+
+/* ==================== ریکاوری ==================== */
+function recScore(r){
+if(!r)return null;
+let s=50;
+if(r.sleep)s+=(r.sleep-7)*6;
+if(r.energy)s+=(r.energy-5)*4;
+if(r.fatigue)s+=-(r.fatigue-5)*5;
+if(r.sore)s+=-(r.sore-5)*3;
+if(r.stress)s+=-(r.stress-5)*3;
+if(r.motiv)s+=(r.motiv-5)*3;
+return Math.max(0,Math.min(100,Math.round(s)))}
+function renderRec(){
+const day=today(),r=S.rec[day.k]||{};
+['r_sleep','r_energy','r_fatigue','r_sore','r_stress','r_motiv','r_hrv'].forEach((id,i)=>{const el=document.getElementById(id),keys=['sleep','energy','fatigue','sore','stress','motiv','hrv'];if(el)el.value=r[keys[i]]||''});
+const sc=recScore(r);
+recReady.innerHTML=sc!=null?`<div class="gm" style="grid-template-columns:repeat(2,1fr)"><div><b class="${sc>=70?'ok':sc>=45?'mid':'bad'}">${sc}٪</b><span>آمادگی تمرینی امروز</span></div><div><b>${sc>=70?'مناسب':sc>=45?'متوسط — شدت ست‌های پایانی را تنظیم کن':'کم — ریکاوری یا سبک‌تر تمرین کن'}</b><span>پیشنهاد سیستم</span></div></div><p class="small" style="margin-top:6px">بر اساس: خواب ${nf(r.sleep||0)}، انرژی ${nf(r.energy||0)}، خستگی ${nf(r.fatigue||0)}، درد ${nf(r.sore||0)}، استرس ${nf(r.stress||0)}، انگیزه ${nf(r.motiv||0)}${r.hrv?'، ضربان استراحت '+nf(r.hrv):''}</p>`:'<span class="note">با ثبت ریکاوری، «آمادگی تمرینی امروز» محاسبه می‌شود.</span>';
+}
+
+/* ==================== باشگاه (render G) ==================== */
+const GRP_T={abs:3,lowerback:3,forearms:2,traps:1.5,neck:1.5,rear:1.5,inner:1,calves:1.5,shoulders:1,arms:2,quads:1,hamstrings:1,legs:1,lats:2,chest:1,glutes:1};
+function exTime(e){return e[2]*((GRP_T[e[4]]||1.5)*0.75+0.9)}
+function renderGyms(){
+gyms.innerHTML=SESSIONS?Object.keys(SESSIONS).map(w=>{
+const g=SESSIONS[w];
+const total=g.ex.reduce((s,e)=>s+exTime(e),0);
+return `<div class="card"><h3>${g.name} <span class="pill">${g.parts}</span></h3>
+<table><tr><th>حرکت</th><th>ست×تکرار</th><th>نوع</th><th>تایم مستقیم</th><th>عضله</th></tr>
+${g.ex.map(r=>`<tr><td>${r[0]}</td><td>${r[2]}×${r[3][0]}–${r[3][1]}</td><td class="n">${r[1]==='compound'?'Compound':'Isolation'}</td><td>${nf(exTime(r))} دقیقه</td><td class="n">${r[4]}</td></tr>`).join('')}
+</table><p class="small" style="margin-top:6px">تایم مستقیم کل جلسه ≈ ${nf(total)} دقیقه.</p></div>`;
+}).join(''):'<span class="note">برنامه‌ای ثبت نشده.</span>';
+}
+
+/* ==================== سشن (مودال) ==================== */
+let sessDay=null,sessData=null,restT=null,restLeft=0,restInt=null;
+const e1rm=(wt,rep)=>wt>0?Math.round(wt*(1+rep/30)):0;
+function openSession(k){
+sessDay=k;
+const day=DAYS.find(x=>x.k===k);if(!day)return;
+const s=SESSIONS[day.w];if(!s)return;
+sessData=S.sessions[k]||{};
+if(!sessData.ex)sessData.ex=s.ex.map(e=>({name:e[0],type:e[1],sets:e[2],range:e[3],muscle:e[4],time:exTime(e),rest:(e[1]==='compound'?120:75),rows:Array.from({length:e[2]},()=>({w:0,r:0,rir:2}))}));
+if(!sessData.mini)sessData.mini=[];
+if(!sessData.meals)sessData.meals={};
+document.getElementById('sessTitle').textContent=s.name;document.getElementById('sessSub').textContent=s.parts+' · '+FA[day.w]+', '+day.p+' آذر';
+renderSession();document.getElementById('sessModal').style.display='block';
+}
+function renderSession(){
+const day=DAYS.find(x=>x.k===sessDay);const s=SESSIONS[day.w];
+sessWt.innerHTML=`<div><input type="number" step="0.1" id="sw0" value="${sessData.t0||''}" placeholder="وزن ورودی kg"></div>
+<div><input type="number" step="0.1" id="sw1" value="${sessData.t1||''}" placeholder="وزن خروجی kg"></div>`;
+let vol=0,setsDone=0;
+sessBody.innerHTML=sessData.ex.map((ex,i)=>{
+ex.rows.forEach(r=>{if(r.w>0&&r.r>0){vol+=r.w*r.r;setsDone++}});
+const best=ex.rows.reduce((m,r)=>Math.max(m,e1rm(r.w,r.r)),0);
+const isPR=best>(ex.pr||0);
+return `<div class="ex"><div class="eh"><b>${ex.name} <span class="tg">(${ex.muscle}) ${isPR?'<span class="pr">PR</span>':''}</span></b>
+<span class="tg">${ex.type==='compound'?'Compound':'Iso'} · استراحت ${ex.rest}s</span></div>
+<table class="sets"><tr><th>#</th><th>وزن kg</th><th>تکرار</th><th>RIR</th><th>۱RM</th><th>استراحت</th></tr>
+${ex.rows.map((r,j)=>`<tr><td>${j+1}</td><td><input data-e="${i}" data-r="${j}" data-f="w" value="${r.w||''}" type="number" step="0.5"></td>
+<td><input data-e="${i}" data-r="${j}" data-f="r" value="${r.r||''}" type="number"></td>
+<td><input data-e="${i}" data-r="${j}" data-f="rir" value="${r.rir||''}" type="number" min="0" max="10"></td>
+<td>${r.w>0&&r.r>0?nf(e1rm(r.w,r.r)):'—'}</td>
+<td><button class="rest" data-rest="${ex.rest}">⏱ ${ex.rest}s</button></td></tr>`).join('')}
+</table></div>`;
+}).join('');
+sessMini.innerHTML=`<p class="small" style="margin:8px 0 4px"><b>حرکات تکمیلی (زیبایی):</b> زیربغل، فیله، ساعد، کول، گردن، عضلات ریز — اضافه کن و تایم مستقیم داشته باشند.</p>
+<div id="miniList">${(sessData.mini||[]).map((m,i)=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--bd)"><b style="font-size:13px">${m.name}</b><span class="tg" style="font-size:11px;color:var(--dim)">${m.sets}×${m.range[0]}–${m.range[1]} · ${nf(m.time)} دقیقه</span><button class="ghost" data-rmmini="${i}">✕</button></div>`).join('')}</div>
+<div class="chips" style="margin-top:8px">${MINI.map((m,i)=>`<button data-addmini="${i}">+ ${m[0]}</button>`).join('')}</div>`;
+document.querySelectorAll('#sessBody input').forEach(inp=>inp.oninput=()=>{const ex=sessData.ex[inp.dataset.e],r=ex.rows[inp.dataset.r],f=inp.dataset.f;
+r[f]=f==='rir'?+inp.value||0:(+inp.value||0);renderSession()});
+document.querySelectorAll('[data-rest]').forEach(b=>b.onclick=()=>startRest(b));
+document.querySelectorAll('[data-addmini]').forEach(b=>b.onclick=()=>{const m=MINI[+b.dataset.addmini];
+sessData.mini.push({name:m[0],muscle:m[1],sets:m[2],range:m[3],time:exTime([0,0,m[2],m[3],m[1]]),rest:m[4]});save();renderSession()});
+document.querySelectorAll('[data-rmmini]').forEach(b=>b.onclick=()=>{sessData.mini.splice(+b.dataset.rmmini,1);save();renderSession()});
+const w0=document.getElementById('sw0'),w1=document.getElementById('sw1');
+if(w0)w0.oninput=()=>sessData.t0=+w0.value||0;
+if(w1)w1.oninput=()=>sessData.t1=+w1.value||0;
+// meal compliance for this gym day
+const mealNames=MEALS_GYM;
+sessMeals.innerHTML=`<p class="small" style="margin:8px 0 2px"><b>تغذیه این روز — تیک بزن وعده‌هایی که خوردی و رعایت کردی:</b></p>
+${mealNames.map((m,i)=>`<label class="row"><input type="checkbox" class="chk" style="--c:var(--h)" data-smeal="${i}" ${(sessData.meals||{})[i]?'checked':''}><div style="flex:1"><b>${m}</b></div></label>`).join('')}`;
+document.querySelectorAll('[data-smeal]').forEach(c=>c.onchange=()=>{sessData.meals=sessData.meals||{};sessData.meals[c.dataset.smeal]=c.checked;save()});
+}
+function startRest(b){
+if(restInt){clearInterval(restInt);restInt=null;document.querySelectorAll('.rest.on').forEach(x=>x.classList.remove('on'));return}
+let sec=+b.dataset.rest;restInt=setInterval(()=>{sec--;b.textContent='⏱ '+Math.max(0,sec)+'s';b.classList.add('on');
+if(sec<=0){clearInterval(restInt);restInt=null;b.textContent='⏱ '+(+b.dataset.rest)+'s';b.classList.remove('on');
+if(navigator.vibrate)navigator.vibrate(200)}},1000);
+}
+document.getElementById('sessSave').onclick=()=>{
+const w0=document.getElementById('sw0'),w1=document.getElementById('sw1');
+if(w0)sessData.t0=+w0.value||0;if(w1)sessData.t1=+w1.value||0;
+sessData.vol=0;sessData.ex.forEach(ex=>ex.rows.forEach(r=>{if(r.w>0&&r.r>0)sessData.vol+=r.w*r.r}));
+let dur=0;sessData.ex.forEach(ex=>dur+=ex.time);(sessData.mini||[]).forEach(m=>dur+=m.time);
+sessData.dur=Math.round(dur);
+sessData.ex.forEach(ex=>{const best=ex.rows.reduce((m,r)=>Math.max(m,e1rm(r.w,r.r)),0);if(best>(ex.pr||0))ex.pr=best});
+S.sessions[sessDay]=sessData;save();
+document.getElementById('sessModal').style.display='none';render();
+};
+document.getElementById('sessClose').onclick=()=>{if(restInt){clearInterval(restInt);restInt=null}document.getElementById('sessModal').style.display='none'};
+// guard: ensure sessModal global alias exists for any bare references
+/* ==================== آمار ==================== */
+function weekStart(){const ws=new Date();ws.setHours(0,0,0,0);ws.setDate(ws.getDate()-((ws.getDay()+1)%7));return ws}
+function stats(){
+const t=today(),now=new Date(),up=DAYS.filter(d=>d.d<=now||d.k===t.k);
+const avg=a=>a.length?Math.round(a.reduce((s,d)=>s+pct(d),0)/a.length):0;
+const ws=weekStart();const wk=up.filter(d=>d.d>=ws);
 rings.innerHTML=ring(pct(t),'امروز')+ring(avg(wk),'این هفته')+ring(avg(up),'این ماه');
-const g=wk.filter(d=>gymW[d.w]),dn=g.filter(d=>{const i=items(d).findIndex(x=>x.x.startsWith('باشگاه'));return (S[d.k]||{})[i]}).length;gymw.textContent=dn+' از '+g.length+' جلسهٔ باشگاه تا امروز (از ۴ جلسه در هفته)';
-// bar: current week Sat..Fri
-let b='',W=300,H=120,bw=32;for(let i=0;i<7;i++){const d=new Date(ws);d.setDate(ws.getDate()+i);const e=DAYS.find(x=>x.k===K(d));const p=e?pct(e):0,hh=p*0.8;b+=`<rect x="${i*42+8}" y="${100-hh}" width="${bw}" height="${hh}" rx="4" fill="${e?'var(--ac)':'var(--bd)'}"/><text x="${i*42+24}" y="${96-hh}" text-anchor="middle" font-size="10" fill="var(--dim)">${e?p:''}</text><text x="${i*42+24}" y="114" text-anchor="middle" font-size="10" fill="var(--dim)">${['ش','ی','د','س','چ','پ','ج'][i]}</text>`}
+const g=wk.filter(d=>gymW[d.w]),dn=g.filter(d=>{const i=items(d).findIndex(x=>x.x.startsWith('باشگاه'));return (S.check[d.k]||{})[i]}).length;
+gymw.textContent=dn+' از '+g.length+' جلسهٔ باشگاه تا امروز (از ۴ جلسه در هفته)';
+// c1 bar week
+let b='',W=300,H=120,bw=32;for(let i=0;i<7;i++){const d=new Date(ws);d.setDate(ws.getDate()+i);const e=DAYS.find(x=>x.k===K(d));const p=e?pct(e):0,hh=p*0.8;
+b+=`<rect x="${i*42+8}" y="${100-hh}" width="${bw}" height="${hh}" rx="4" fill="${e?'var(--ac)':'var(--bd)'}"/><text x="${i*42+24}" y="${96-hh}" text-anchor="middle" font-size="10" fill="var(--dim)">${e?p:''}</text><text x="${i*42+24}" y="114" text-anchor="middle" font-size="10" fill="var(--dim)">${['ش','ی','د','س','چ','پ','ج'][i]}</text>`}
 c1.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="0" y1="100" x2="${W}" y2="100" stroke="var(--bd)"/>${b}</svg>`;
+// c2 line month
 let pts=up.map((d,i)=>[8+i*(284/29),100-pct(d)*0.8]);
 c2.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%"><line x1="0" y1="100" x2="${W}" y2="100" stroke="var(--bd)"/><line x1="0" y1="20" x2="${W}" y2="20" stroke="var(--bd)" stroke-dasharray="3"/>${pts.length>1?`<polyline fill="none" stroke="var(--w)" stroke-width="2" points="${pts.map(p=>p.join(',')).join(' ')}"/>`:''}${pts.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--w)"/>`).join('')}<text x="4" y="14" font-size="10" fill="var(--dim)">100%</text></svg>`;
-const tot={},dn2={};up.forEach(d=>{const s=S[d.k]||{};items(d).forEach(i=>{tot[i.c]=(tot[i.c]||0)+1;if(s[i.id])dn2[i.c]=(dn2[i.c]||0)+1})});
-c3.innerHTML=Object.keys(CN).filter(k=>tot[k]).map(k=>{const p=Math.round((dn2[k]||0)/tot[k]*100);return `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px"><span style="width:92px;color:var(--dim)">${CN[k]}</span><div style="flex:1;height:10px;background:var(--bd);border-radius:9px;overflow:hidden"><div style="width:${p}%;height:100%;background:${C[k]}"></div></div><span style="width:34px;text-align:left;direction:ltr">${p}%</span></div>`}).join('')||'<span class="note">هنوز داده‌ای نیست</span>'}
+// c3 by category
+const tot={},dn2={};up.forEach(d=>{const s=S.check[d.k]||{};items(d).forEach(i=>{tot[i.c]=(tot[i.c]||0)+1;if(s[i.id])dn2[i.c]=(dn2[i.c]||0)+1})});
+c3.innerHTML=Object.keys(CN).filter(k=>tot[k]).map(k=>{const p=Math.round((dn2[k]||0)/tot[k]*100);
+return `<div style="display:flex;align-items:center;gap:8px;margin:5px 0;font-size:12px"><span style="width:92px;color:var(--dim)">${CN[k]}</span><div style="flex:1;height:10px;background:var(--bd);border-radius:9px;overflow:hidden"><div style="width:${p}%;height:100%;background:${C[k]}"></div></div><span style="width:34px;text-align:left;direction:ltr">${p}%</span></div>`}).join('')||'<span class="note">هنوز داده‌ای نیست</span>';
+// Body Composition
+const mp=S.meas.map((m,i)=>[i,m.wt]);
+bc1.innerHTML=lineChart(mp,300,110,'var(--u)',null,null,' kg')+`<div class="small" style="margin-top:4px">روند وزن (${S.meas.length} ثبت)</div>`;
+bc2.innerHTML=S.meas.length?`آخرین: وزن ${nf(S.meas[S.meas.length-1].wt)} kg · کمر ${nf(S.meas[S.meas.length-1].waist)} cm · چربی ${nf(S.meas[S.meas.length-1].fat)}٪`:'ثبت اندازه‌گیری در تب «بدن».';
+// Performance
+const sess=Object.keys(S.sessions).filter(k=>S.sessions[k].vol).sort();
+const sp=sess.map((k,i)=>[i,S.sessions[k].vol]);
+const prs=[];sess.forEach(k=>S.sessions[k].ex.forEach(ex=>{if(ex.pr)prs.push(ex.pr)}));
+pf1.innerHTML=lineChart(sp,300,110,'var(--ac)',0,null,' kg')+`<div class="small" style="margin-top:4px">روند حجم تمرینی (Total Volume)</div>`;
+pf2.innerHTML=sess.length?`${sess.length} جلسه ثبت شده · بیشترین ۱RM تخمینی: ${nf(Math.max(...prs,0))} kg`:'سشن باشگاه را ثبت کن.';
+// Nutrition
+const fp=Object.keys(S.food).filter(k=>S.food[k].meals).sort();
+const np=fp.map((k,i)=>[i,Math.round(Object.values(S.food[k].meals).filter(Boolean).length/6*100)]);
+nu1.innerHTML=lineChart(np,300,110,'var(--h)',0,100,'٪')+`<div class="small" style="margin-top:4px">روند درصد رعایت وعده‌ها</div>`;
+nu2.innerHTML=fp.length?`آخرین روز: ${nf(S.food[fp[fp.length-1]].water||0)} لیتر آب`:'ثبت تغذیه در تب «تغذیه».';
+// Recovery
+const rp=Object.keys(S.rec).filter(k=>recScore(S.rec[k])!=null).sort();
+const rpp=rp.map((k,i)=>[i,recScore(S.rec[k])]);
+re1.innerHTML=lineChart(rpp,300,110,'var(--l)',0,100,'٪')+`<div class="small" style="margin-top:4px">روند آمادگی تمرینی (Recovery)</div>`;
+re2.innerHTML=rp.length?`امروز: ${recScore(S.rec[today().k])!=null?recScore(S.rec[today().k])+'٪':'—'}`:'ثبت ریکاوری در تب «ریکاوری».';
+// Progression Intelligence
+intel.innerHTML=progressionIntel();
+}
+function progressionIntel(){
+const sess=Object.keys(S.sessions).filter(k=>S.sessions[k].vol).sort();
+if(sess.length<3)return 'برای هوش پیشرفت، حداقل ۳ سشن ثبت کن. سیستم بعد از آن پیشنهاد افزایش وزنه (Progressive Overload) و تشخیص Plateau را می‌دهد.';
+const last3=sess.slice(-3).map(k=>S.sessions[k]);
+const vols=last3.map(s=>s.vol);const inc=vols[2]>vols[1]&&vols[1]>=vols[0];
+const plateaus=[];
+last3.forEach(s=>s.ex.forEach(ex=>{const rows=ex.rows.filter(r=>r.w>0&&r.r>0);
+if(rows.length>=3){const wSet=new Set(rows.map(r=>r.w));if(wSet.size<=1){const rSet=rows.map(r=>r.r);
+if(new Set(rSet).size<=1)plateaus.push(ex.name)}}}));
+let out=[];
+if(inc)out.push('در ۳ جلسهٔ اخیر حجم تمرینی صعودی بوده — خوب است. اگر همهٔ ست‌ها به سقف تکرار رسیده، جلسهٔ بعد وزنه را ~۲٫۵٪ بالاتر ببر (مشروط به حفظ فرم).');
+else out.push('حجم تمرینی ۳ جلسهٔ اخیر نوسان/افت داشته. اول کیفیت ریکاوری و خواب را بررسی کن، بعد شدت را تنظیم کن.');
+if(plateaus.length)out.push('احتمال Plateau در: '+[...new Set(plateaus)].slice(0,3).join('، ')+' (وزن و تکرار ۳ ست متوالی ثابت). پیشنهاد: تغییر فرم، اضافه‌کردن رپ، یا کاهش موقت حجم (Deload) برای این حرکت‌ها.');
+out.push('توجه: این تحلیل بر پایهٔ دادهٔ خودت است؛ قبل از افزایش بیشتر حجم، ریکاوری را چک کن.');
+return out.join('<br>')}
+
+/* ==================== تقویم تزریق ==================== */
+function renderInjCal(){
+const ws=weekStart();let rows='';
+for(let w=0;w<4;w++){
+let cells=[];
+for(let i=0;i<7;i++){
+const d=new Date(ws);d.setDate(ws.getDate()+w*7+i);
+const dow=d.getDay();
+let inj=[];
+if(dow===6)inj=['سوستانون ۲۱:۰۰','استرویید M10 ۲۰:۰۰'];
+if(dow===1)inj=['سوستانون ۲۱:۰۰','وینستروزول ۲۰:۰۰'];
+if(dow===3)inj=['سوستانون ۲۱:۰۰'];
+if(dow===5)inj=['سوستانون ۲۱:۰۰'];
+cells.push(`<td>${FA[dow]}<br><span class="small">${inj.join('<br>')||'—'}</span></td>`)
+}
+rows+=`<tr><td><b>هفتهٔ ${w+1}</b></td>${cells.join('')}</tr>`}
+injCal.innerHTML=`<table><tr><th></th>${['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'].map(x=>`<th>${x}</th>`).join('')}</tr>${rows}</table>
+<p class="small" style="margin-top:6px">سوستانون هر ۲ روز (شنبه/دوشنبه/چهارشنبه/جمعه ۲۱:۰۰) · استرویید M10 یک‌بار هفته (شنبه ۲۰:۰۰) · وینستروزول یک‌بار هفته (دوشنبه ۲۰:۰۰). دوز نهایی با پزشک.</p>`}
+
+/* ==================== رویدادها ==================== */
+const $=id=>document.getElementById(id);
+const mv=n=>{const i=DAYS.findIndex(x=>x.k===sel)+n;if(DAYS[i]){sel=DAYS[i].k;render()}};
+function wireEvents(){
 nav.onclick=e=>{const v=e.target.dataset.v;if(!v)return;document.querySelectorAll('.nav button,.v').forEach(x=>x.classList.remove('on'));e.target.classList.add('on');document.getElementById(v).classList.add('on')};
-const mv=n=>{const i=DAYS.findIndex(x=>x.k===sel)+n;if(DAYS[i]){sel=DAYS[i].k;render()}};pv.onclick=()=>mv(-1);nx.onclick=()=>mv(1);td.onclick=()=>{sel=today().k;render()};
-try{S=JSON.parse(localStorage.getItem('azar2')||'{}')}catch(e){S={}}render();
-(async()=>{try{const u=await claude.use('user'),d=await claude.use('db');if(!u||!d)return;const id=await u.id();if(!id)return;doc=d.collection('data/users/'+id).doc('azar2');const sn=await doc.get();if(sn.exists){S=Object.assign({},JSON.parse(sn.data().s||'{}'),S);render()}}catch(e){}})();
+pv.onclick=()=>mv(-1);nx.onclick=()=>mv(1);td.onclick=()=>{sel=TODAY_K;render()};
+saveBase.onclick=()=>{const b=S.base;b.age=+b_age.value||b.age;b.ht=+b_ht.value||b.ht;b.sex=b_sex.value;b.exp=b_exp.value;b.goal=b_goal.value;b.days=+b_days.value||b.days;b.act=+b_act.value;b.sleep=+b_sleep.value;b.injury=b_inj.value;save();render()};
+saveMeas.onclick=()=>{
+const m={k:TODAY_K,photo:{}};
+Object.keys(m_).forEach(k=>{m[k]=+document.getElementById(m_[k]).value||null});
+['m_ph_f','m_ph_s','m_ph_b'].forEach((id,i)=>{const f=document.getElementById(id).files[0];
+if(f){const rd=new FileReader();rd.onload=()=>{
+const idx=S.meas.findIndex(x=>x.k===TODAY_K);
+if(idx>=0){S.meas[idx].photo=S.meas[idx].photo||{};S.meas[idx].photo[['f','s','b'][i]]=rd.result}
+save();renderBody();stats()};rd.readAsDataURL(f)}});
+const idx=S.meas.findIndex(x=>x.k===TODAY_K);
+if(idx>=0)S.meas[idx]=m;else S.meas.push(m);
+save();renderBody();stats()
+}
+saveDayFood.onclick=()=>{save();renderFood()};
+saveRec.onclick=()=>{const r=S.rec[TODAY_K]=S.rec[TODAY_K]||{};
+r.sleep=+r_sleep.value||null;r.energy=+r_energy.value||null;r.fatigue=+r_fatigue.value||null;r.sore=+r_sore.value||null;r.stress=+r_stress.value||null;r.motiv=+r_motiv.value||null;r.hrv=+r_hrv.value||null;
+save();renderRec()};
+}
+
+/* ==================== init ==================== */
+['adhereBox','b_act','b_age','b_days','b_exp','b_goal','b_ht','b_inj','b_sex','b_sleep','bc1','bc2','bmiBox','body','c1','c2','c3','cal','dayMeals','dayWater','ds','dt','food','foodTargets','gym','gymDayBox','gyms','gymw','injCal','intel','list','m_arm','m_belly','m_calf','m_chest','m_fat','m_fore','m_ph_b','m_ph_f','m_ph_s','m_thigh','m_waist','m_wt','mealList','measAna','nav','nu1','nu2','nx','pf','pf1','pf2','photoGrid','pv','r_energy','r_fatigue','r_hrv','r_motiv','r_sleep','r_sore','r_stress','re1','re2','rec','recReady','rings','saveBase','saveDayFood','saveMeas','saveRec','sessBody','sessClose','sessMeals','sessMini','sessModal','sessSave','sessSub','sessTitle','sessWt','stats','study','supp','sw0','sw1','td','today','week','wk'].forEach(id=>{try{if(!globalThis[id])globalThis[id]=document.getElementById(id)}catch(e){}});
+renderGyms();renderInjCal();render();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',wireEvents);else wireEvents();
+(async()=>{try{const u=await claude.use('user'),d=await claude.use('db');if(!u||!d)return;const id=await u.id();if(!id)return;doc=d.collection('data/users/'+id).doc('planner_v3');const sn=await doc.get();if(sn.exists){const old=JSON.parse(sn.data().s||'{}');S=Object.assign({},old,S);save();render()}}catch(e){}})();
 </script></body></html>
