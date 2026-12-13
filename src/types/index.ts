@@ -183,6 +183,7 @@ export interface MiniExercise {
   range: [number, number]
   time: number
   rest: number
+  desc?: string
 }
 
 export interface GymFood { meals: Record<number, boolean>; water?: number }

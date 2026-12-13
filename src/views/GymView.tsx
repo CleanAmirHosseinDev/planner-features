@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { DBShape } from '../ports/storage'
 import type { GymExercise, SessionRecord, Measurement, Recovery, GymTest } from '../types'
-import { toFaDigits, todayISO, dateToJalali, formatJalali, jalaliWeekdayName, jalaliToISO } from '../lib/jalali'
+import { toFaDigits, todayISO, dateToJalali, formatJalali, jalaliWeekdayName, jalaliToISO, addDaysISO, isoWeekday } from '../lib/jalali'
 import { updateDB, updateGym, patchSession } from '../store'
 import { Field } from '../components/Field'
 import {
   SESSIONS, GYM_DAYS, MINI, MEALS_GYM, MEALS_REST,
   SUPPLEMENTS, INJECTIONS, buildSession, recomputeSession,
   exTime, est1rm, lastWeight, bmi, estFat, nutrition, recScore,
-  progressionIntel, bodyAnalysis,
+  progressionIntel, bodyAnalysis, gymAgg, aggSummary, type AggGran,
+  type SessionTemplate, type MealPlan,
   BLOOD_REFS, URINE_REFS, extractPdfText, parseBloodTestText, analyzeItems, testSummary, type TestFlag
 } from '../lib/gymEngine'
+
+const DAY_SHORT = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
 
 const SUBTABS = [
   { id: 'session', name: 'سشن', ico: '🏋️' },
@@ -25,6 +28,10 @@ type Sub = typeof SUBTABS[number]['id']
 
 export default function GymView({ db }: { db: DBShape }) {
   const [sub, setSub] = useState<Sub>('session')
+  const [sel, setSel] = useState(todayISO())
+  const g = db.gym
+  const hasData = (d: string) => !!(g.sessions[d] || g.recovery[d] || g.measurements.some(m => m.date === d))
+  const showNav = sub === 'session' || sub === 'food' || sub === 'recovery'
   return (
     <>
       <div className="nav">
@@ -34,10 +41,11 @@ export default function GymView({ db }: { db: DBShape }) {
           </button>
         ))}
       </div>
-      {sub === 'session' && <SessionTab db={db} />}
+      {showNav && <DateNav sel={sel} setSel={setSel} hasData={hasData} />}
+      {sub === 'session' && <SessionTab db={db} sel={sel} />}
       {sub === 'body' && <BodyTab db={db} />}
-      {sub === 'food' && <FoodTab db={db} />}
-      {sub === 'recovery' && <RecoveryTab db={db} />}
+      {sub === 'food' && <FoodTab db={db} sel={sel} />}
+      {sub === 'recovery' && <RecoveryTab key={sel} db={db} sel={sel} />}
       {sub === 'supp' && <SuppTab db={db} />}
       {sub === 'tests' && <TestsTab db={db} />}
       {sub === 'stats' && <StatsTab db={db} />}
@@ -45,66 +53,109 @@ export default function GymView({ db }: { db: DBShape }) {
   )
 }
 
+function DateNav({ sel, setSel, hasData }: { sel: string; setSel: (d: string) => void; hasData: (d: string) => boolean }) {
+  const today = todayISO()
+  const shift = (n: number) => {
+    const next = addDaysISO(sel, n)
+    if (next > today) return
+    setSel(next)
+  }
+  const j = dateToJalali(sel)
+  return (
+    <div className="card" style={{ marginBottom: 12 }}>
+      <div className="filterbar" style={{ marginBottom: 6 }}>
+        <button className="btn sm" onClick={() => shift(-1)}>◀ روز قبل</button>
+        <button className="btn sm" onClick={() => setSel(today)} disabled={sel === today}>امروز</button>
+        <button className="btn sm" onClick={() => shift(1)} disabled={sel === today}>روز بعد ▶</button>
+        <input type="date" value={sel} max={today} onChange={e => { if (e.target.value && e.target.value <= today) setSel(e.target.value) }} style={{ maxWidth: 150 }} />
+        <b style={{ fontSize: 13 }}>{jalaliWeekdayName(j)}، {formatJalali(j)}</b>
+        {sel !== today && <span className="pill dim">بازبینی روز قبل</span>}
+      </div>
+      <div className="filterbar" style={{ marginBottom: 0 }}>
+        {Array.from({ length: 14 }, (_, i) => {
+          const d = addDaysISO(today, i - 13)
+          const has = hasData(d)
+          return (
+            <button
+              key={d}
+              className={'btn sm' + (d === sel ? ' ac' : '')}
+              onClick={() => setSel(d)}
+              title={formatJalali(dateToJalali(d))}
+              style={{ minWidth: 34, padding: '3px 5px', opacity: has ? 1 : 0.5 }}
+            >
+              {DAY_SHORT[(isoWeekday(d) + 1) % 7]}{has ? ' ●' : ''}
+            </button>
+          )
+        })}
+      </div>
+      <p className="note" style={{ marginTop: 6 }}>● = آن روز داده ثبت شده — بزن تا ببینی/ویرایش کنی. روزهای قبل هم قابل ثبت‌اند.</p>
+    </div>
+  )
+}
+
 /* ============================ سشن ============================ */
-function SessionTab({ db }: { db: DBShape }) {
+function SessionTab({ db, sel }: { db: DBShape; sel: string }) {
   const g = db.gym
   const today = todayISO()
-  const wd = new Date().getDay()
+  const wd = isoWeekday(sel)
   const isGym = GYM_DAYS.includes(wd)
-  const rec = g.sessions[today]
+  const rec = g.sessions[sel]
   const template = SESSIONS[wd] ?? null
   const meals = isGym ? MEALS_GYM : MEALS_REST
 
   const start = () => {
     if (rec) return
-    const r = buildSession(today, wd)
-    updateGym({ sessions: { ...g.sessions, [today]: r } })
+    const r = buildSession(sel, wd)
+    updateGym({ sessions: { ...g.sessions, [sel]: r } })
   }
 
   const setRow = (ei: number, ri: number, field: 'w' | 'r' | 'rir', val: number) => {
-    patchSession(today, r => {
+    patchSession(sel, r => {
       r.ex[ei].rows[ri][field] = val
       recomputeSession(r)
     })
   }
   const setWt = (key: 't0' | 't1', val: number) => {
-    patchSession(today, r => { r[key] = val || undefined })
+    patchSession(sel, r => { r[key] = val || undefined })
   }
   const toggleMeal = (i: number) => {
-    patchSession(today, r => {
+    patchSession(sel, r => {
       const f = r.food ?? { meals: {} }
       f.meals = { ...f.meals, [i]: !f.meals[i] }
       r.food = f
     })
   }
   const setWater = (v: number) => {
-    patchSession(today, r => { const f = r.food ?? { meals: {} }; f.water = v || undefined; r.food = f })
+    patchSession(sel, r => { const f = r.food ?? { meals: {} }; f.water = v || undefined; r.food = f })
   }
   const addMini = (i: number) => {
     const m = MINI[i]
-    patchSession(today, r => {
-      r.mini.push({ name: m.name, muscle: m.muscle, sets: m.sets, range: m.range, time: exTime(m.sets, m.muscle), rest: m.rest })
+    patchSession(sel, r => {
+      r.mini.push({ name: m.name, muscle: m.muscle, sets: m.sets, range: m.range, time: exTime(m.sets, m.muscle), rest: m.rest, desc: m.desc })
     })
   }
   const rmMini = (i: number) => {
-    patchSession(today, r => { r.mini.splice(i, 1) })
+    patchSession(sel, r => { r.mini.splice(i, 1) })
   }
 
   return (
     <>
       <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
           <div>
-            <h3>{jalaliWeekdayName(dateToJalali(today))}، {formatJalali(dateToJalali(today))}</h3>
+            <h3>
+              {jalaliWeekdayName(dateToJalali(sel))}، {formatJalali(dateToJalali(sel))}
+              {sel !== today && <span className="pill dim">بازبینی</span>}
+            </h3>
             <span className="note">{isGym ? 'روز باشگاه' : 'بدون باشگاه (ورود وزن و تغذیه می‌توانی ثبت کنی)'}</span>
           </div>
           {isGym && <span className="pill">{template?.name}</span>}
         </div>
         {!rec ? (
           isGym ? <button className="btn ac" style={{ marginTop: 10 }} onClick={start}>＋ شروع سشن {template?.name}</button>
-            : <div className="empty"><b>امروز جلسهٔ باشگاه نیست</b>برای ورودی/خروجی وزن و تغذیه دکمهٔ «ثبت وزن و تغذیه» بزن</div>
+            : <div className="empty"><b>این روز جلسهٔ باشگاه نیست</b>برای ورودی/خروجی وزن و تغذیه دکمهٔ «ثبت وزن و تغذیه» بزن</div>
         ) : (
-          <SessionEditor rec={rec} onRow={setRow} onWt={setWt} onMeal={toggleMeal} onWater={setWater} onMini={addMini} onRmMini={rmMini} meals={meals} />
+          <SessionEditor rec={rec} template={template} onRow={setRow} onWt={setWt} onMeal={toggleMeal} onWater={setWater} onMini={addMini} onRmMini={rmMini} meals={meals} />
         )}
         {!rec && !isGym && (
           <button className="btn" style={{ marginTop: 8 }} onClick={start}>ثبت وزن و تغذیه</button>
@@ -113,21 +164,34 @@ function SessionTab({ db }: { db: DBShape }) {
 
       {isGym && template && (
         <div className="card">
-          <h3>{template.name} <span className="pill">{template.parts}</span></h3>
-          <table>
-            <tr><th>حرکت</th><th>ست×تکرار</th><th>نوع</th><th>تایم مستقیم</th></tr>
-            {template.ex.map((e, i) => (
-              <tr key={i}>
-                <td>{e.name}</td>
-                <td className="mono">{toFaDigits(e.sets)}×{toFaDigits(e.range[0])}–{toFaDigits(e.range[1])}</td>
-                <td className="n">{e.type === 'compound' ? 'Compound' : 'Isolation'}</td>
-                <td className="mono">{toFaDigits(Math.round(exTime(e.sets, e.muscle)))} دقیقه</td>
-              </tr>
-            ))}
-          </table>
+          <h3>{template.name}</h3>
+          <p className="note" style={{ margin: '2px 0 8px' }}>{template.parts}</p>
+          <p className="note" style={{ background: 'var(--card2)', borderRadius: 10, padding: '8px 10px' }}>{template.focus}</p>
+          {(['main', 'aesthetics'] as const).map(sec => {
+            const list = template.ex.filter(e => e.section === sec)
+            if (!list.length) return null
+            return (
+              <div key={sec}>
+                <h4 style={{ fontSize: 13, margin: '12px 0 2px', color: sec === 'main' ? 'var(--ac)' : 'var(--purple)' }}>
+                  {sec === 'main' ? '💪 حرکات اصلی روز' : '✨ زیبایی اندام'}
+                </h4>
+                {list.map((e, i) => (
+                  <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--bd)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+                      <b style={{ fontSize: 13.5 }}>{e.name}</b>
+                      <span className="note mono">{toFaDigits(e.sets)}×{toFaDigits(e.range[0])}–{toFaDigits(e.range[1])} · {toFaDigits(Math.round(exTime(e.sets, e.muscle)))} دقیقه</span>
+                    </div>
+                    <div className="note">🎯 هدف: {e.target} · {e.type === 'compound' ? 'Compound (چندمفصلی)' : 'Isolation (تکمفصلی)'}</div>
+                    <div className="note">{e.desc}</div>
+                    {e.superset && <div className="help">⚡ سوپرست: {e.superset}</div>}
+                  </div>
+                ))}
+              </div>
+            )
+          })}
           <p className="note" style={{ marginTop: 8 }}>
             تایم مستقیم کل ≈ {toFaDigits(Math.round(template.ex.reduce((s, e) => s + exTime(e.sets, e.muscle), 0)))} دقیقه ·
-            حداقل زیبایی: شکم/فیله ۱۲، ساعد ۸، کول ۶، گردن ۵، عضلات ریز ۱۰ دقیقه در هفته
+            حداقل زیبایی هفتگی: شکم/فیله ۱۲، ساعد ۸، کول ۶، گردن ۵، عضلات ریز ۱۰ دقیقه
           </p>
         </div>
       )}
@@ -135,15 +199,16 @@ function SessionTab({ db }: { db: DBShape }) {
   )
 }
 
-function SessionEditor({ rec, onRow, onWt, onMeal, onWater, onMini, onRmMini, meals }: {
+function SessionEditor({ rec, template, onRow, onWt, onMeal, onWater, onMini, onRmMini, meals }: {
   rec: SessionRecord
+  template: SessionTemplate | null
   onRow: (ei: number, ri: number, f: 'w' | 'r' | 'rir', v: number) => void
   onWt: (k: 't0' | 't1', v: number) => void
   onMeal: (i: number) => void
   onWater: (v: number) => void
   onMini: (i: number) => void
   onRmMini: (i: number) => void
-  meals: string[]
+  meals: MealPlan[]
 }) {
   const food = rec.food ?? { meals: {} }
   const mealsDone = meals.filter((_, i) => food.meals[i]).length
@@ -166,23 +231,27 @@ function SessionEditor({ rec, onRow, onWt, onMeal, onWater, onMini, onRmMini, me
       </div>
 
       {rec.ex.map((e, ei) => (
-        <ExerciseCard key={ei} e={e} onRow={(ri, f, v) => onRow(ei, ri, f, v)} />
+        <ExerciseCard key={ei} e={e} info={template?.ex.find(x => x.name === e.name)} onRow={(ri, f, v) => onRow(ei, ri, f, v)} />
       ))}
 
       <div className="card">
         <h3>حرکات تکمیلی (زیبایی) — زیربغل/فیله/ساعد/کول/گردن/ریز</h3>
-        {rec.mini.length === 0 && <p className="note">از فهرست پایین اضافه کن؛ تایم مستقیم دارند.</p>}
-        {rec.mini.map((m, i) => (
-          <div key={i} className="row">
-            <div style={{ flex: 1 }}>
-              <b>{m.name}</b>
-              <div className="note">{toFaDigits(m.sets)}×{toFaDigits(m.range[0])}–{toFaDigits(m.range[1])} · {toFaDigits(Math.round(m.time))} دقیقه</div>
+        {rec.mini.length === 0 && <p className="note">از فهرست پایین اضافه کن؛ تایم مستقیم دارند و هرکدام توضیح علمی خودش را دارد.</p>}
+        {rec.mini.map((m, i) => {
+          const info = MINI.find(x => x.name === m.name)
+          return (
+            <div key={i} className="row">
+              <div style={{ flex: 1 }}>
+                <b>{m.name}</b>
+                <div className="note">{toFaDigits(m.sets)}×{toFaDigits(m.range[0])}–{toFaDigits(m.range[1])} · {toFaDigits(Math.round(m.time))} دقیقه</div>
+                {(m.desc ?? info?.desc) && <div className="help">{m.desc ?? info?.desc}</div>}
+              </div>
+              <button className="btn bad sm" onClick={() => onRmMini(i)}>✕</button>
             </div>
-            <button className="btn bad sm" onClick={() => onRmMini(i)}>✕</button>
-          </div>
-        ))}
+          )
+        })}
         <div className="filterbar" style={{ marginTop: 8 }}>
-          {MINI.map((m, i) => <button key={i} className="btn sm" onClick={() => onMini(i)}>+ {m.name}</button>)}
+          {MINI.map((m, i) => <button key={i} className="btn sm" title={m.desc} onClick={() => onMini(i)}>+ {m.name}</button>)}
         </div>
       </div>
 
@@ -191,7 +260,11 @@ function SessionEditor({ rec, onRow, onWt, onMeal, onWater, onMini, onRmMini, me
         {meals.map((m, i) => (
           <label className="row" key={i} style={{ cursor: 'pointer' }}>
             <input type="checkbox" checked={!!food.meals[i]} onChange={() => onMeal(i)} style={{ marginTop: 4 }} />
-            <div style={{ flex: 1 }}><b>{m}</b></div>
+            <div style={{ flex: 1 }}>
+              <b>{m.name}</b>
+              <div className="note">{m.why}</div>
+              <div className="help">＋ برای بهترشدنش: {m.add}</div>
+            </div>
           </label>
         ))}
         <Field label="آب (لیتر)"><input type="number" step="0.25" value={food.water ?? ''} onChange={e => onWater(+e.target.value)} placeholder="مثلا ۳" /></Field>
@@ -200,7 +273,7 @@ function SessionEditor({ rec, onRow, onWt, onMeal, onWater, onMini, onRmMini, me
   )
 }
 
-function ExerciseCard({ e, onRow }: { e: GymExercise; onRow: (ri: number, f: 'w' | 'r' | 'rir', v: number) => void }) {
+function ExerciseCard({ e, info, onRow }: { e: GymExercise; info?: SessionTemplate['ex'][number]; onRow: (ri: number, f: 'w' | 'r' | 'rir', v: number) => void }) {
   const best = e.rows.reduce((m, r) => Math.max(m, est1rm(r.w, r.r)), 0)
   const isPR = best > (e.pr ?? 0)
   return (
@@ -209,6 +282,13 @@ function ExerciseCard({ e, onRow }: { e: GymExercise; onRow: (ri: number, f: 'w'
         <b>{e.name} {isPR && <span className="pill" style={{ background: 'var(--warn)', color: '#fff' }}>PR</span>}</b>
         <span className="note">{e.type === 'compound' ? 'Compound' : 'Iso'} · استراحت {toFaDigits(e.rest)}s</span>
       </div>
+      {info && (
+        <>
+          <div className="note" style={{ marginTop: 4 }}>🎯 هدف: {info.target}</div>
+          <div className="note">{info.desc}</div>
+          {info.superset && <div className="help">⚡ سوپرست: {info.superset}</div>}
+        </>
+      )}
       <table style={{ minWidth: 320 }}>
         <tr><th>#</th><th>وزن kg</th><th>تکرار</th><th>RIR</th><th>۱RM</th><th>استراحت</th></tr>
         {e.rows.map((r, i) => (
@@ -337,18 +417,39 @@ function BodyTab({ db }: { db: DBShape }) {
         <h3>تحلیل تغییرات (۴ هفته اخیر)</h3>
         <p className="note">{bodyAnalysis(g.measurements, b.goal ?? 'bulking')}</p>
       </div>
+
+      <div className="card">
+        <h3>تاریخچهٔ اندازه‌گیری (روزهای قبل)</h3>
+        {g.measurements.length === 0 && <p className="note">هنوز اندازه‌گیری‌ای ثبت نشده.</p>}
+        {g.measurements.length > 0 && (
+          <table>
+            <tr><th>تاریخ</th><th>وزن kg</th><th>کمر</th><th>شکم</th><th>بازو</th><th>ران</th><th>چربی٪</th></tr>
+            {[...g.measurements].reverse().map((m, i) => (
+              <tr key={i}>
+                <td>{formatJalali(dateToJalali(m.date))}</td>
+                <td className="mono">{m.wt ? toFaDigits(m.wt) : '—'}</td>
+                <td className="mono">{m.waist ? toFaDigits(m.waist) : '—'}</td>
+                <td className="mono">{m.belly ? toFaDigits(m.belly) : '—'}</td>
+                <td className="mono">{m.arm ? toFaDigits(m.arm) : '—'}</td>
+                <td className="mono">{m.thigh ? toFaDigits(m.thigh) : '—'}</td>
+                <td className="mono">{m.fat ? toFaDigits(m.fat) : '—'}</td>
+              </tr>
+            ))}
+          </table>
+        )}
+      </div>
     </>
   )
 }
 
 /* ============================ تغذیه ============================ */
-function FoodTab({ db }: { db: DBShape }) {
+function FoodTab({ db, sel }: { db: DBShape; sel: string }) {
   const g = db.gym
   const n = useMemo(() => nutrition(g.base), [g.base])
   const today = todayISO()
-  const rec = g.sessions[today]
+  const rec = g.sessions[sel]
   const food = rec?.food ?? { meals: {} }
-  const wd = new Date().getDay()
+  const wd = isoWeekday(sel)
   const isGym = GYM_DAYS.includes(wd)
   const meals = isGym ? MEALS_GYM : MEALS_REST
   const done = meals.filter((_, i) => food.meals[i]).length
@@ -356,11 +457,11 @@ function FoodTab({ db }: { db: DBShape }) {
 
   const toggleMeal = (i: number) => {
     if (!rec) return
-    patchSession(today, r => { const f = r.food ?? { meals: {} }; f.meals = { ...f.meals, [i]: !f.meals[i] }; r.food = f })
+    patchSession(sel, r => { const f = r.food ?? { meals: {} }; f.meals = { ...f.meals, [i]: !f.meals[i] }; r.food = f })
   }
   const setWater = (v: number) => {
     if (!rec) return
-    patchSession(today, r => { const f = r.food ?? { meals: {} }; f.water = v || undefined; r.food = f })
+    patchSession(sel, r => { const f = r.food ?? { meals: {} }; f.water = v || undefined; r.food = f })
   }
 
   return (
@@ -373,18 +474,22 @@ function FoodTab({ db }: { db: DBShape }) {
           <div><b>{toFaDigits(n.prot)} g</b><span>پروتئین</span></div>
           <div><b>{toFaDigits(n.fat)} g</b><span>چربی</span></div>
           <div><b>{toFaDigits(n.carb)} g</b><span>کربوهیدرات</span></div>
-          <div><b>{toFaDigits(pct)}٪</b><span>رعایت وعده‌های امروز</span></div>
+          <div><b>{toFaDigits(pct)}٪</b><span>رعایت وعده‌های این روز</span></div>
         </div>
         <p className="help">تخمین بر پایهٔ فرمول Mifflin-St Jeor + ضریب فعالیت. با روند وزن و قدرت اصلاحش کن.</p>
       </div>
 
       <div className="card">
-        <h3>وعده‌های امروز — تیک بزن</h3>
-        {!rec && <p className="note">اول در تب «سشن» یک روز ثبت کن (وزن/تغذیه) تا اینجا فعال شود.</p>}
+        <h3>وعده‌های {sel !== today ? 'این روز' : 'امروز'} — تیک بزن</h3>
+        {!rec && <p className="note">برای این روز جلسه‌ای ثبت نشده. از تب «سشن» یک روز بساز (حتی برای روزهای قبل) تا اینجا فعال شود.</p>}
         {rec && meals.map((mm, i) => (
           <label className="row" key={i} style={{ cursor: 'pointer' }}>
             <input type="checkbox" checked={!!food.meals[i]} onChange={() => toggleMeal(i)} style={{ marginTop: 4 }} />
-            <div style={{ flex: 1 }}><b>{mm}</b></div>
+            <div style={{ flex: 1 }}>
+              <b>{mm.name}</b>
+              <div className="note">{mm.why}</div>
+              <div className="help">＋ برای بهترشدنش: {mm.add}</div>
+            </div>
           </label>
         ))}
         {rec && <Field label="آب (لیتر)"><input type="number" step="0.25" value={food.water ?? ''} onChange={e => setWater(+e.target.value)} placeholder="مثلا ۳" /></Field>}
@@ -394,13 +499,12 @@ function FoodTab({ db }: { db: DBShape }) {
 }
 
 /* ============================ ریکاوری ============================ */
-function RecoveryTab({ db }: { db: DBShape }) {
+function RecoveryTab({ db, sel }: { db: DBShape; sel: string }) {
   const g = db.gym
-  const today = todayISO()
-  const r = g.recovery[today] ?? {}
+  const r = g.recovery[sel] ?? {}
   const [v, setV] = useState<Recovery>({ ...r })
   const sc = recScore(v)
-  const save = () => { updateGym({ recovery: { ...g.recovery, [today]: v } }) }
+  const save = () => { updateGym({ recovery: { ...g.recovery, [sel]: v } }) }
 
   const field = (k: keyof Recovery, label: string) => (
     <Field label={label}><input type="number" min="0" max="10" value={v[k] ?? ''} onChange={e => setV({ ...v, [k]: +e.target.value || undefined })} /></Field>
@@ -419,7 +523,7 @@ function RecoveryTab({ db }: { db: DBShape }) {
         </ul>
       </div>
       <div className="card">
-        <h3>ثبت ریکاوری امروز</h3>
+        <h3>ثبت ریکاوری این روز</h3>
         <div className="grid2">
           {field('sleep', 'کیفیت خواب (۱–۱۰)')}
           {field('energy', 'میزان انرژی (۱–۱۰)')}
@@ -709,6 +813,55 @@ function StatsTab({ db }: { db: DBShape }) {
         <h3>هوش پیشرفت (Progression Intelligence)</h3>
         {intel.map((t, i) => <p key={i} className="note" style={{ margin: '4px 0' }}>{t}</p>)}
       </div>
+
+      <AggCard db={db} />
     </>
+  )
+}
+
+function AggCard({ db }: { db: DBShape }) {
+  const g = db.gym
+  const [gran, setGran] = useState<AggGran>('daily')
+  const count = gran === 'daily' ? 14 : gran === 'weekly' ? 8 : 6
+  const pts = useMemo(() => gymAgg(g, gran, count, todayISO()), [g, gran, count])
+  const sum = aggSummary(pts)
+  const volPts: [number, number][] = pts.map((p, i) => [i, p.vol])
+  const mealsPts: [number, number][] = pts.map((p, i) => [i, p.mealsPct ?? 0])
+  const recPts: [number, number][] = pts.map((p, i) => [i, p.rec ?? 0])
+  const granName = gran === 'daily' ? 'روزانه' : gran === 'weekly' ? 'هفتگی' : 'ماهانه'
+  return (
+    <div className="card">
+      <h3>آمار و نمودار {granName}</h3>
+      <div className="filterbar">
+        <button className={'btn sm' + (gran === 'daily' ? ' ac' : '')} onClick={() => setGran('daily')}>روزانه (۱۴ روز)</button>
+        <button className={'btn sm' + (gran === 'weekly' ? ' ac' : '')} onClick={() => setGran('weekly')}>هفتگی (۸ هفته)</button>
+        <button className={'btn sm' + (gran === 'monthly' ? ' ac' : '')} onClick={() => setGran('monthly')}>ماهانه (۶ ماه)</button>
+      </div>
+      <div className="k" style={{ margin: '8px 0' }}>
+        <div><b>{toFaDigits(sum.sessions)}</b><span>جلسه در بازه</span></div>
+        <div><b>{toFaDigits(sum.vol)}</b><span>حجم کل</span></div>
+        <div><b>{sum.mealsPct != null ? toFaDigits(sum.mealsPct) + '٪' : '—'}</b><span>میانگین رعایت وعده</span></div>
+        <div><b>{sum.rec != null ? toFaDigits(sum.rec) + '٪' : '—'}</b><span>میانگین آمادگی</span></div>
+      </div>
+      <p className="note">حجم تمرینی — هر {gran === 'daily' ? 'روز' : gran === 'weekly' ? 'هفته' : 'ماه'}</p>
+      <LineChart pts={volPts} color="var(--ac)" />
+      <p className="note" style={{ marginTop: 8 }}>میانگین رعایت وعده‌ها (٪)</p>
+      <LineChart pts={mealsPts} color="var(--orange)" unit="٪" />
+      <p className="note" style={{ marginTop: 8 }}>میانگین آمادگی تمرینی (٪)</p>
+      <LineChart pts={recPts} color="var(--purple)" unit="٪" />
+      <table style={{ marginTop: 10 }}>
+        <tr><th>بازه</th><th>جلسه</th><th>حجم</th><th>وعده٪</th><th>آمادگی٪</th></tr>
+        {[...pts].reverse().map((p, i) => (
+          <tr key={i}>
+            <td>{p.label}</td>
+            <td className="mono">{toFaDigits(p.sessions)}</td>
+            <td className="mono">{toFaDigits(p.vol)}</td>
+            <td className="mono">{p.mealsPct != null ? toFaDigits(p.mealsPct) : '—'}</td>
+            <td className="mono">{p.rec != null ? toFaDigits(p.rec) : '—'}</td>
+          </tr>
+        ))}
+      </table>
+      <p className="help" style={{ marginTop: 6 }}>در نمودارها مقدار ۰ یعنی در آن بازه داده‌ای ثبت نشده. هفته‌ها از شنبه شروع می‌شوند و ماه‌ها بر پایهٔ تقویم شمسی‌اند.</p>
+    </div>
   )
 }

@@ -9,6 +9,7 @@ import FinanceView from './views/FinanceView'
 import GoalsView from './views/GoalsView'
 import MarketView from './views/MarketView'
 import GymView from './views/GymView'
+import ReportView from './views/ReportView'
 import AlertsView from './views/AlertsView'
 import NotesView from './views/NotesView'
 import SettingsView from './views/SettingsView'
@@ -18,6 +19,7 @@ const TABS = [
   { id: 'gym', name: 'باشگاه', ico: '🏋️' },
   { id: 'finance', name: 'مالی', ico: '💰' },
   { id: 'goals', name: 'اهداف', ico: '🎯' },
+  { id: 'report', name: 'گزارش', ico: '📋' },
   { id: 'market', name: 'بازار', ico: '📈' },
   { id: 'notes', name: 'یادداشت', ico: '📝' },
   { id: 'alerts', name: 'هشدارها', ico: '🔔' },
@@ -64,6 +66,7 @@ export default function App() {
         {tab === 'gym' && <GymView db={db} />}
         {tab === 'finance' && <FinanceView db={db} />}
         {tab === 'goals' && <GoalsView db={db} />}
+        {tab === 'report' && <ReportView db={db} />}
         {tab === 'market' && <MarketView db={db} />}
         {tab === 'notes' && <NotesView db={db} />}
         {tab === 'alerts' && <AlertsView db={db} />}

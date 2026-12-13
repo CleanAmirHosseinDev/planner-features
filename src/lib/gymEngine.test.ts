@@ -1,5 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { parseBloodTestText, analyzeItems, testSummary } from './gymEngine'
+import { parseBloodTestText, analyzeItems, testSummary, weekStartISO, gymAgg, aggSummary, GYM_DAYS, SESSIONS, MINI, buildSession } from './gymEngine'
+import type { GymData, SessionRecord } from '../types'
+import { EMPTY_GYM } from '../ports/storage'
+
+function sess(day: string, vol: number, mealsTrue: number | null): SessionRecord {
+  const meals: Record<number, boolean> = {}
+  if (mealsTrue != null) for (let i = 0; i < 6; i++) meals[i] = i < mealsTrue
+  return { day, ex: [], mini: [], vol, food: mealsTrue == null ? undefined : { meals } }
+}
+function gymWith(sessions: SessionRecord[], recovery: Record<string, { sleep?: number; energy?: number }> = {}): GymData {
+  return {
+    ...EMPTY_GYM,
+    sessions: Object.fromEntries(sessions.map(s => [s.day, s])),
+    recovery
+  }
+}
 
 // A representative Iranian lab-report excerpt (same layout as the uploaded PDF).
 // Kept inline so the test has no runtime file dependency.
@@ -9,6 +24,108 @@ Biochemistry TG 85 mg/dl Biochemistry Cholesterol 230* mg/dl Biochemistry HDL-c 
 Biochemistry SGOT 29 Up to 37 U/L Biochemistry SGPT 31 <41 U/L Hematology Hb 15.8 13.50 - 17.50 g/dL Hematology Hct 44.7 41 - 51 %
 Hormone Analysis PSA 0.37 < 4.0 ng/mL Hormone Analysis TSH 1.6 0.4-4.5 mIU/L Hormone Analysis Vit D3 33 ng/mL`
 function labText(): string { return LAB }
+
+describe('gymEngine weekly split (new 4-day program)', () => {
+  it('gym days are Sat/Sun/Mon/Wed with templates, rest days have none', () => {
+    expect(GYM_DAYS).toEqual([6, 0, 1, 3])
+    for (const wd of GYM_DAYS) expect(SESSIONS[wd]).toBeDefined()
+    expect(SESSIONS[2]).toBeUndefined() // سه‌شنبه استراحت
+    expect(SESSIONS[4]).toBeUndefined() // پنجشنبه استراحت
+    expect(SESSIONS[5]).toBeUndefined() // جمعه استراحت
+  })
+
+  it('every template exercise has scientific info: desc, target, section, superset on main', () => {
+    for (const wd of GYM_DAYS) {
+      const t = SESSIONS[wd]
+      expect(t.focus.length).toBeGreaterThan(20)
+      const hasAesthetics = t.ex.some(e => e.section === 'aesthetics')
+      expect(hasAesthetics, `day ${wd} should include an aesthetics section`).toBe(true)
+      for (const e of t.ex) {
+        expect(e.desc.length).toBeGreaterThan(20)
+        expect(e.target.length).toBeGreaterThan(3)
+        expect(['main', 'aesthetics']).toContain(e.section)
+        expect(e.sets).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('every MINI item has a description', () => {
+    expect(MINI.length).toBeGreaterThan(8)
+    for (const m of MINI) expect(m.desc.length).toBeGreaterThan(5)
+  })
+
+  it('buildSession: gym day gets the template, rest day gets an empty skeleton', () => {
+    const gymDay = buildSession('2026-12-05', 6) // شنبه
+    expect(gymDay.ex.length).toBeGreaterThan(5)
+    expect(gymDay.dur).toBeGreaterThan(0)
+    const restDay = buildSession('2026-12-08', 2) // سه‌شنبه
+    expect(restDay.ex).toHaveLength(0)
+    expect(restDay.vol).toBe(0)
+  })
+})
+
+describe('gymEngine aggregation', () => {
+  it('weekStartISO returns the Saturday-start week', () => {
+    expect(weekStartISO('2026-12-07')).toBe('2026-12-05') // Monday -> Saturday
+    expect(weekStartISO('2026-12-05')).toBe('2026-12-05') // Saturday itself
+    expect(weekStartISO('2026-12-11')).toBe('2026-12-05') // Friday
+  })
+
+  it('daily agg counts sessions, volume, meals and recovery per day', () => {
+    const g = gymWith(
+      [sess('2026-12-05', 1000, 3), sess('2026-12-06', 2000, 6), sess('2026-12-07', 0, 2)],
+      { '2026-12-06': { sleep: 8, energy: 7 } }
+    )
+    const pts = gymAgg(g, 'daily', 3, '2026-12-07')
+    expect(pts).toHaveLength(3)
+    expect(pts[0].key).toBe('2026-12-05')
+    expect(pts[0].sessions).toBe(1)
+    expect(pts[0].vol).toBe(1000)
+    expect(pts[0].mealsPct).toBe(50)
+    expect(pts[1].mealsPct).toBe(100)
+    expect(pts[1].rec).toBe(64) // 50 + (8-7)*6 + (7-5)*4
+    expect(pts[2].sessions).toBe(0) // vol=0 excluded
+    expect(pts[2].vol).toBe(0)
+    expect(pts[2].mealsPct).toBeNull()
+  })
+
+  it('weekly agg sums a Saturday-start week and averages meals', () => {
+    const g = gymWith([sess('2026-12-06', 500, 3), sess('2026-12-08', 700, 6)])
+    const pts = gymAgg(g, 'weekly', 2, '2026-12-07')
+    expect(pts).toHaveLength(2)
+    const cur = pts[1]
+    expect(cur.key).toBe('2026-12-05')
+    expect(cur.from).toBe('2026-12-05')
+    expect(cur.to).toBe('2026-12-11')
+    expect(cur.sessions).toBe(2)
+    expect(cur.vol).toBe(1200)
+    expect(cur.mealsPct).toBe(75)
+    expect(pts[0].sessions).toBe(0)
+  })
+
+  it('monthly agg groups by Jalali month', () => {
+    const g = gymWith([sess('2026-12-01', 300, 4), sess('2026-11-15', 900, 6)])
+    const pts = gymAgg(g, 'monthly', 2, '2026-12-07') // Azar 16, 1405 -> [Aban, Azar]
+    expect(pts).toHaveLength(2)
+    const aban = pts[0]
+    expect(aban.key).toBe('2026-10-23') // Aban 1405 starts on this day
+    expect(aban.sessions).toBe(1)
+    expect(aban.vol).toBe(900)
+    const azar = pts[1]
+    expect(azar.key).toBe('2026-11-22') // Azar 1405 starts on this day
+    expect(azar.sessions).toBe(1)
+    expect(azar.vol).toBe(300)
+  })
+
+  it('aggSummary totals over points', () => {
+    const g = gymWith([sess('2026-12-05', 1000, 3), sess('2026-12-06', 2000, 6)])
+    const s = aggSummary(gymAgg(g, 'daily', 3, '2026-12-07'))
+    expect(s.sessions).toBe(2)
+    expect(s.vol).toBe(3000)
+    expect(s.mealsPct).toBe(75)
+    expect(s.rec).toBeNull()
+  })
+})
 
 describe('gymEngine blood-test parsing', () => {
   it('extracts values from the real lab report', () => {

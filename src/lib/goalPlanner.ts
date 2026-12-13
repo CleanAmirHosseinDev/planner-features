@@ -47,3 +47,30 @@ export function planGoal(g: Goal, inflationYearly: number, currentMonthlySaving:
 export function goalImpact(plans: GoalPlan[]): { goal: string; impact: number }[] {
   return plans.map(p => ({ goal: p.goal.title, impact: p.requiredMonthly }))
 }
+
+// ---------- simple progress (no monthly-savings / inflation math) ----------
+export type GoalState = 'done' | 'ontrack' | 'behind' | 'overdue'
+
+export interface GoalProgress {
+  pct: number       // saved / target, capped at 100
+  timePct: number   // elapsed share of the goal window
+  remaining: number // RIAL left to reach the target
+  state: GoalState
+}
+
+export function goalProgress(g: Goal, todayISOStr: string): GoalProgress {
+  const pct = g.targetAmount > 0 ? Math.min(100, Math.round(g.savedSoFar / g.targetAmount * 100)) : 0
+  const cJ = dateToJalali(g.createdAt)
+  const dJ = dateToJalali(g.deadline)
+  const tJ = dateToJalali(todayISOStr)
+  const total = Math.max(1, monthIndex(dJ) - monthIndex(cJ))
+  const elapsed = Math.max(0, Math.min(total, monthIndex(tJ) - monthIndex(cJ)))
+  const timePct = Math.round(elapsed / total * 100)
+  const remaining = Math.max(0, g.targetAmount - g.savedSoFar)
+  let state: GoalState
+  if (g.savedSoFar >= g.targetAmount) state = 'done'
+  else if (monthIndex(tJ) > monthIndex(dJ)) state = 'overdue'
+  else if (pct >= timePct) state = 'ontrack'
+  else state = 'behind'
+  return { pct, timePct, remaining, state }
+}

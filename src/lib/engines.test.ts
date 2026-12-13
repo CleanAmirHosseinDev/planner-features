@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { autoCategorize, ALL_CATEGORIES } from './categorizer'
-import { planGoal } from './goalPlanner'
+import { planGoal, goalProgress } from './goalPlanner'
 import { zeroBased, fiftyThirtyTwenty } from './budgetEngine'
 import { arbitrage, compareCommodities } from './arbitrage'
 import type { Goal } from '../types'
@@ -45,6 +45,29 @@ describe('goalPlanner', () => {
     const pNoInf = planGoal(g, 0, 0)
     const pInf = planGoal(g, 0.8, 0)
     expect(pInf.targetInflationAdjusted).toBeGreaterThan(pNoInf.targetInflationAdjusted)
+  })
+
+  it('goalProgress: pct, time and state', () => {
+    const base: Goal = {
+      id: 'g3', title: 'x', targetAmount: tomanToRial(1000),
+      createdAt: '2026-10-07', deadline: '2027-02-07', priority: 1, category: 'x', savedSoFar: 0
+    }
+    // 2 of 4 months elapsed, half saved -> on track
+    const ok = goalProgress({ ...base, savedSoFar: tomanToRial(500) }, '2026-12-07')
+    expect(ok.pct).toBe(50)
+    expect(ok.timePct).toBe(50)
+    expect(ok.state).toBe('ontrack')
+    expect(ok.remaining).toBe(tomanToRial(500))
+    // saved less than time share -> behind
+    const behind = goalProgress({ ...base, savedSoFar: tomanToRial(100) }, '2026-12-07')
+    expect(behind.state).toBe('behind')
+    // fully saved -> done
+    const done = goalProgress({ ...base, savedSoFar: tomanToRial(1200) }, '2026-12-07')
+    expect(done.state).toBe('done')
+    expect(done.pct).toBe(100)
+    // past deadline without reaching target -> overdue
+    const over = goalProgress({ ...base, deadline: '2026-06-01', savedSoFar: 0 }, '2026-12-07')
+    expect(over.state).toBe('overdue')
   })
 })
 

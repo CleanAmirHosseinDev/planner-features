@@ -113,6 +113,16 @@ export function addDaysJalali(j: JalaliDate, days: number): JalaliDate {
   return gregorianToJalali(dt.getFullYear(), dt.getMonth() + 1, dt.getDate())
 }
 
+export function addDaysISO(iso: string, days: number): string {
+  const j = addDaysJalali(dateToJalali(iso), days)
+  return jalaliToISO(j.year, j.month, j.day)
+}
+
+export function isoWeekday(iso: string): number {
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d).getDay()
+}
+
 export function diffDays(a: JalaliDate, b: JalaliDate): number {
   const ga = jalaliToGregorian(a.year, a.month, a.day)
   const gb = jalaliToGregorian(b.year, b.month, b.day)

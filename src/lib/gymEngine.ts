@@ -1,5 +1,6 @@
 import type {
   GymBase,
+  GymData,
   Measurement,
   SessionRecord,
   Recovery,
@@ -8,6 +9,10 @@ import type {
   GymExercise
 } from '../types'
 import { EMPTY_GYM } from '../ports/storage'
+import {
+  addDaysISO, isoWeekday, dateToJalali, toFaDigits, MONTHS_FA,
+  addMonthsJalali, jalaliToISO, jalaliMonthDays
+} from './jalali'
 
 // ---------- muscle-group minimum time (minutes) for aesthetics ----------
 const GRP_T: Record<string, number> = {
@@ -23,88 +28,272 @@ export function est1rm(w: number, r: number): number {
 }
 
 // ---------- weekly split ----------
+export interface SessionExerciseInfo {
+  name: string
+  type: 'compound' | 'iso'
+  sets: number
+  range: [number, number]
+  muscle: string
+  section: 'main' | 'aesthetics'
+  target: string   // عضلهٔ هدف
+  desc: string     // توضیح علمی: چیست، به کجا فشار می‌آورد، چرا
+  alt: string      // با چه چیزی جایگزین می‌شود
+  superset?: string // پیشنهاد سوپرست
+}
+
 export interface SessionTemplate {
   name: string
   parts: string
-  ex: { name: string; type: 'compound' | 'iso'; sets: number; range: [number, number]; muscle: string }[]
+  focus: string // هدف و منطق علمی روز
+  ex: SessionExerciseInfo[]
 }
-export const SESSIONS: Record<number, SessionTemplate> = {
-  6: { name: 'شنبه — بالاتنه A', parts: 'سینه + زیربغل + بازو + شکم', ex: [
-    { name: 'پرس سینه هالتر', type: 'compound', sets: 4, range: [6, 8], muscle: 'chest' },
-    { name: 'بارفیکس / لت سیم‌کش', type: 'compound', sets: 4, range: [8, 10], muscle: 'lats' },
-    { name: 'پرس بالاسینه دمبل', type: 'compound', sets: 3, range: [8, 10], muscle: 'chest' },
-    { name: 'روئینگ تکیه‌گاه‌دار', type: 'compound', sets: 3, range: [8, 10], muscle: 'lats' },
-    { name: 'نشر جانب', type: 'iso', sets: 3, range: [12, 15], muscle: 'shoulders' },
-    { name: 'پشت‌بازو سیم‌کش', type: 'iso', sets: 3, range: [10, 12], muscle: 'triceps' },
-    { name: 'جلوبازو هالتر EZ', type: 'iso', sets: 3, range: [8, 10], muscle: 'biceps' },
-    { name: 'کرانچ سیم‌کش', type: 'iso', sets: 3, range: [12, 15], muscle: 'abs' }
-  ]},
-  0: { name: 'یکشنبه — پایین‌تنه A', parts: 'پا + ساق + شکم', ex: [
-    { name: 'اسکات', type: 'compound', sets: 4, range: [6, 8], muscle: 'legs' },
-    { name: 'پرس پا', type: 'compound', sets: 3, range: [10, 12], muscle: 'legs' },
-    { name: 'ددلیفت رومانیایی', type: 'compound', sets: 3, range: [8, 10], muscle: 'glutes' },
-    { name: 'جلو پا دستگاه', type: 'iso', sets: 3, range: [12, 15], muscle: 'quads' },
-    { name: 'پشت پا نشسته', type: 'iso', sets: 3, range: [10, 12], muscle: 'hamstrings' },
-    { name: 'ساق ایستاده', type: 'iso', sets: 4, range: [10, 15], muscle: 'calves' },
-    { name: 'آویزان پا بالا / شکم سیم‌کش', type: 'iso', sets: 3, range: [12, 15], muscle: 'abs' }
-  ]},
-  2: { name: 'سه‌شنبه — بالاتنه B', parts: 'سرشانه + پشت‌شانه + کول + بازو + ساعد', ex: [
-    { name: 'پرس سرشانه', type: 'compound', sets: 4, range: [6, 8], muscle: 'shoulders' },
-    { name: 'رو کابل / تی‌بار', type: 'compound', sets: 4, range: [8, 10], muscle: 'lats' },
-    { name: 'پرس سینه دمبل (شیب کم)', type: 'compound', sets: 3, range: [10, 12], muscle: 'chest' },
-    { name: 'لت دست‌جمع / پول‌اور', type: 'compound', sets: 3, range: [10, 12], muscle: 'lats' },
-    { name: 'ریورس فلای (پشت‌شانه)', type: 'iso', sets: 4, range: [12, 15], muscle: 'rear' },
-    { name: 'شراگ دمبل (تراپز/کول)', type: 'iso', sets: 3, range: [10, 12], muscle: 'traps' },
-    { name: 'جلوبازو چکشی + پشت‌بازو بالاسر', type: 'iso', sets: 3, range: [10, 12], muscle: 'arms' },
-    { name: 'رِیست کِرل / معکوس (ساعد)', type: 'iso', sets: 3, range: [12, 15], muscle: 'forearms' }
-  ]},
-  3: { name: 'چهارشنبه — پایین‌تنه B', parts: 'پشت پا + فیله + ساق', ex: [
-    { name: 'ددلیفت / تراپ‌بار', type: 'compound', sets: 3, range: [4, 6], muscle: 'glutes' },
-    { name: 'هاک اسکات / جلو اسکات', type: 'compound', sets: 3, range: [8, 10], muscle: 'quads' },
-    { name: 'لانج بلغاری', type: 'compound', sets: 3, range: [10, 10], muscle: 'legs' },
-    { name: 'هیپ‌تراست', type: 'compound', sets: 3, range: [8, 12], muscle: 'glutes' },
-    { name: 'پشت پا خوابیده', type: 'iso', sets: 3, range: [10, 12], muscle: 'hamstrings' },
-    { name: 'هایپراکستنشن (فیله)', type: 'iso', sets: 3, range: [12, 15], muscle: 'lowerback' },
-    { name: 'ساق نشسته', type: 'iso', sets: 4, range: [12, 15], muscle: 'calves' },
-    { name: 'ادداکتور/اَبداکتور + چرخش سیم‌کش', type: 'iso', sets: 3, range: [12, 15], muscle: 'inner' }
-  ]},
-  5: { name: 'جمعه — شکم و فیله (خانه)', parts: 'شکم + فیله + ساعد', ex: [
-    { name: 'پلانک', type: 'iso', sets: 3, range: [40, 60], muscle: 'abs' },
-    { name: 'کرانچ', type: 'iso', sets: 3, range: [15, 20], muscle: 'abs' },
-    { name: 'هایپراکستنشن', type: 'iso', sets: 3, range: [12, 15], muscle: 'lowerback' },
-    { name: 'معکوس (ساعد)', type: 'iso', sets: 3, range: [12, 15], muscle: 'forearms' }
-  ]}
-}
-// days of the week that have a gym session (0=Sun..6=Sat)
-export const GYM_DAYS = [6, 0, 2, 3, 5]
 
-export interface MiniTemplate { name: string; muscle: string; sets: number; range: [number, number]; rest: number }
-export const MINI: MiniTemplate[] = [
-  { name: 'کمک زیربغل (Low Pulley)', muscle: 'lats', sets: 2, range: [10, 12], rest: 60 },
-  { name: 'فلای زیربغل (Cable)', muscle: 'lats', sets: 2, range: [12, 15], rest: 60 },
-  { name: 'هایپراکستنشن', muscle: 'lowerback', sets: 3, range: [12, 15], rest: 45 },
-  { name: 'شراگ', muscle: 'traps', sets: 3, range: [10, 12], rest: 60 },
-  { name: 'رِیست کِرل', muscle: 'forearms', sets: 3, range: [12, 15], rest: 45 },
-  { name: 'کِرل معکوس', muscle: 'forearms', sets: 3, range: [12, 15], rest: 45 },
-  { name: 'گردن دمبل (جلو)', muscle: 'neck', sets: 3, range: [12, 15], rest: 45 },
-  { name: 'گردن سیم‌کش', muscle: 'neck', sets: 3, range: [12, 15], rest: 45 },
-  { name: 'فلای پشت‌شانه', muscle: 'rear', sets: 3, range: [12, 15], rest: 45 },
-  { name: 'نشر جانب دمبل', muscle: 'shoulders', sets: 3, range: [12, 15], rest: 60 },
-  { name: 'جلوبازو چکشی', muscle: 'biceps', sets: 3, range: [10, 12], rest: 60 },
-  { name: 'پشت‌بازو کابل', muscle: 'triceps', sets: 3, range: [10, 12], rest: 60 }
+// ۴ روز در هفته: شنبه/یکشنبه/دوشنبه + چهارشنبه — سه‌شنبه، پنجشنبه و جمعه استراحت
+export const SESSIONS: Record<number, SessionTemplate> = {
+  6: {
+    name: 'شنبه — Upper A · بالاتنه',
+    parts: 'سینه + پشت + سرشانه + بازو',
+    focus: 'تمرکز: سینه، پشت، سرشانه و بازو — دو هلِ سنگین (سینه و سرشانه) و کشش‌های عمقیِ زیربغل با حجمِ معقول؛ در انتها بازو با استراحتِ کوتاه‌تر.',
+    ex: [
+      { name: 'پرس سینه هالتر', type: 'compound', sets: 3, range: [6, 8], muscle: 'chest', section: 'main',
+        target: 'سینهٔ میانی (پکتورالیس بیگیماس) + سرشانه جلوری + جلوبازو',
+        desc: 'مادرِ حرکاتِ هلِ بالاتنه و اصلی‌ترین حرکتِ رشدِ سینه. آرنج‌ها حدود ۴۵ درجه از تنه، میله به خطِ زیرِ سینه، کتف‌ها جمع و قفل؛ پایین‌آمدنِ کنترل‌شده و بالا رفتنِ انفجاری.',
+        alt: 'پرس سینه دمبل (دامنهٔ بیشتر، فشارِ کمتر روی مچ) یا پرس سینه دستگاه (ایمن‌تر برای ست‌های تا ناتوانی)',
+        superset: 'زیربغل هالتر یا قایقی — جفتِ آنتاگونیست سینه؛ استراحت بین دو حرکت حذف شود.' },
+      { name: 'زیربغل هالتر یا دستگاه تکیه‌دار', type: 'compound', sets: 3, range: [8, 10], muscle: 'lats', section: 'main',
+        target: 'پشتِ میانی (رایسروس) + لات + پشت‌شانه + جلوبازو',
+        desc: 'کششِ افقی برای ضخامتِ پشت؛ خمِ حدود ۴۵ درجه، میله/دستگاه به زیرِ سینه و کتف جمع. نسخهٔ دستگاهِ تکیه‌دار فشارِ فیله را حذف می‌کند.',
+        alt: 'قایقی سیم‌کش، تی‌بار رو یا ددلیفت (برای پشتِ کامل‌تر)',
+        superset: 'لت سیم‌کش — جفتِ کششِ افقی/عمودی.' },
+      { name: 'پرس بالا سینه دمبل', type: 'compound', sets: 3, range: [8, 12], muscle: 'chest', section: 'main',
+        target: 'سینهٔ بالاسینه (سرِ ترقوه‌ای کلیدلی)',
+        desc: 'بخشِ بالای سینه را پر می‌کند؛ نیمکت ۳۰–۴۵ درجه، آرنج حدود ۷۵ درجه؛ دامنهٔ حرکتی از هالتر بیشتر و کششِ عمیق‌تر در پایین.',
+        alt: 'پرس بالا سینه هالتر یا دستگاه',
+        superset: 'لت سیم‌کش.' },
+      { name: 'لت سیم‌کش', type: 'compound', sets: 3, range: [8, 12], muscle: 'lats', section: 'main',
+        target: 'زیربغل (لاتیسیموس) — پهنای پشت',
+        desc: 'کششِ عمودیِ کنترل‌شده؛ لت به سمتِ بالای سینه، شروع حرکت از آرنج نه از دست؛ سینه بالا و تنه ثابت (بدونِ تاب).',
+        alt: 'بارفیکس (اگر توانستی — با وزنِ بدن) یا پول‌اور',
+        superset: 'پرس بالا سینه دمبل.' },
+      { name: 'پرس سرشانه دمبل', type: 'compound', sets: 2, range: [8, 10], muscle: 'shoulders', section: 'main',
+        target: 'سرشانه (دلتوئید جلو + میانی) + پشت‌بازو',
+        desc: 'هلِ عمودی برای حجمِ سرشانه؛ کمر را قوس نده و core را منقبض کن؛ دمبل‌ها از کنارِ گوش به بالا، در بالا نزدیک به هم ولی بدونِ قفلِ محکم.',
+        alt: 'پرس سرشانه هالتر یا دستگاه (بارِ بیشتر، پایداریِ کمتر)',
+        superset: 'نشر جانب دمبل — جفتِ سرشانه.' },
+      { name: 'نشر جانب دمبل', type: 'iso', sets: 3, range: [12, 15], muscle: 'shoulders', section: 'main',
+        target: 'دلتوئیدِ میانی — پهنای شانه («شانهٔ V»)',
+        desc: 'آرنج کمی خم، بالا فقط تا هم‌سطحِ شانه، بدونِ تابِ کمر؛ ۱۲–۱۵ تکرار با سوزش — پهنای شانه با تکرارِ بالا ساخته می‌شود.',
+        alt: 'نشر جانب سیم‌کش (تنشِ ثابت در تمام دامنه)',
+        superset: 'فیس پول — برای پشت‌شانه و سلامتِ روتاتور کاف.' },
+      { name: 'جلو بازو EZ', type: 'iso', sets: 2, range: [10, 12], muscle: 'arms', section: 'main',
+        target: 'جلوبازو (بایسپس) + براکیالیس',
+        desc: 'میلهٔ EZ مچ را خنثی‌تر از میلهٔ صاف نگه می‌دارد؛ آرنج کنارِ تنه ثابت، بدونِ تابِ تنه؛ منفیِ کنترل‌شده ۲ ثانیه.',
+        alt: 'جلوبازو دمبل یا لاری',
+        superset: 'پشت بازو سیم‌کش طنابی — جفتِ بازو.' },
+      { name: 'پشت بازو سیم‌کش طنابی', type: 'iso', sets: 2, range: [10, 12], muscle: 'arms', section: 'main',
+        target: 'پشت بازو (تراپس‌بازو — دو-سومِ حجم بازو)',
+        desc: 'دو-سومِ حجمِ بازو را پشت‌بازو می‌سازد؛ آرنج بالا و ثابت، در پایین طناب را باز کن و ۱ ثانیه مکث در انقباض.',
+        alt: 'پشت بازو هالتر EZ یا دمبل بالاسر',
+        superset: '— (با جلو بازو EZ سوپرست شد).' }
+    ]
+  },
+  0: {
+    name: 'یکشنبه — Lower A · پایین‌تنه',
+    parts: 'چهارسر + همسترینگ + باسن + ساق + شکم',
+    focus: 'تمرکز: چهارسر ران، همسترینگ، باسن و ساق — اسکواتِ سنگین در ابتدا + جفتِ پا؛ در انتها ساق و شکم.',
+    ex: [
+      { name: 'اسکوات هالتر', type: 'compound', sets: 3, range: [6, 8], muscle: 'legs', section: 'main',
+        target: 'چهارسر + باسن + فیله (ایزومتریک) + core',
+        desc: 'پادشاهِ حرکاتِ پا؛ عمق زیرِ موازی، ستونِ خنثی، زانو هم‌راستا با پنجه؛ فرمِ صحیح با وزنهٔ کنترل‌شده بر وزنهٔ سنگین با فرمِ خراب مقدم است.',
+        alt: 'هاک اسکات یا گابلت اسکات (اگر کمر/مچ مشکل دارد)',
+        superset: 'ساق پا ایستاده — جفتِ پا.' },
+      { name: 'ددلیفت رومانیایی', type: 'compound', sets: 3, range: [8, 10], muscle: 'hamstrings', section: 'main',
+        target: 'همسترینگ + باسن (زنجیرهٔ پشتی)',
+        desc: 'هیپ‌جینج: لگن به عقب، زانوی کمی خم، میله چسبِ پا تا زیرِ زانو؛ کششِ همسترینگ را حس کن؛ کمر صاف و بدونِ گرد کردن.',
+        alt: 'ددلیفت رومانیایی دمبل یا پشت پا دستگاه',
+        superset: 'پشت پا دستگاه — جفتِ زنجیرهٔ پشتی.' },
+      { name: 'پرس پا', type: 'compound', sets: 3, range: [10, 12], muscle: 'quads', section: 'main',
+        target: 'چهارسر ران',
+        desc: 'حجمِ امنِ چهارسر بدونِ فشارِ کمر؛ جایِ پای پایین‌تر = درگیریِ چهارسرِ بیشتر؛ زانو را در بالا قفل نکن.',
+        alt: 'جلو اسکات هالتر یا دستگاه',
+        superset: 'ددلیفت رومانیایی.' },
+      { name: 'پشت پا دستگاه', type: 'iso', sets: 3, range: [10, 12], muscle: 'hamstrings', section: 'main',
+        target: 'همسترینگ',
+        desc: 'فلکشنِ زانو با پد زیرِ ساق؛ انقباض را ۱ ثانیه نگه دار و منفیِ ۲ ثانیه؛ لگن به پد چسبیده باشد.',
+        alt: 'پشت پا خوابیده یا نوردیک کرل (پیشرفته)',
+        superset: '— (با ددلیفت رومانیایی سوپرست شد).' },
+      { name: 'ساق پا ایستاده', type: 'iso', sets: 4, range: [12, 15], muscle: 'calves', section: 'aesthetics',
+        target: 'ساق (گاستروکنموس)',
+        desc: 'زانوی صاف = گاستروکنموس؛ کششِ کامل در پایین (پاشنه پایین)، ۱–۲ ثانیه انقباض در بالا؛ ساق به تکرارِ بالا و تنشِ مداوم پاسخ می‌دهد.',
+        alt: 'ساق دستگاه ایستاده یا پرس پا با پنجه',
+        superset: 'کرانچ سیم‌کش — جفتِ ساق/شکم.' },
+      { name: 'کرانچ سیم‌کش', type: 'iso', sets: 3, range: [12, 15], muscle: 'abs', section: 'aesthetics',
+        target: 'شکم (رکتوس ادومینیس)',
+        desc: 'فلکشنِ ستون با مقاومتِ ثابتِ کابل؛ لگن به سمتِ دنده بپیچد، نه اینکه با دست سر را کشید؛ ۱۲–۱۵ تکرار با سوزش.',
+        alt: 'کرانچ روی میز شیب‌دار یا پلانک',
+        superset: 'ساق پا ایستاده.' }
+    ]
+  },
+  1: {
+    name: 'دوشنبه — Upper B · بالاتنه',
+    parts: 'زاویه‌های متفاوت سینه و پشت + تکمیل سرشانه و بازو',
+    focus: 'تمرکز: زاویه‌های متفاوت برای سینه و پشت + تکمیل سرشانه و بازو — همان عضلاتِ شنبه با زاویه/دستگاهِ دیگر تا همهٔ بخش‌های رشدکرده دوباره تحریک شوند.',
+    ex: [
+      { name: 'پرس بالا سینه هالتر', type: 'compound', sets: 3, range: [6, 10], muscle: 'chest', section: 'main',
+        target: 'سینهٔ بالاسینه + کلیدلی',
+        desc: 'نسخهٔ سنگین‌ترِ روزِ بالا سینه؛ نیمکت ۳۰–۴۵ درجه، میله به خطِ ترقوه؛ برای بخشِ بالای سینه که با دمبل کامل تحریک نمی‌شود.',
+        alt: 'پرس بالا سینه دمبل (دامنهٔ بیشتر) یا دستگاه',
+        superset: 'بارفیکس یا لت سیم‌کش.' },
+      { name: 'بارفیکس یا لت سیم‌کش', type: 'compound', sets: 3, range: [8, 12], muscle: 'lats', section: 'main',
+        target: 'لاتیسیموس (پهنای پشت) + جلوبازو',
+        desc: 'اگر بارفیکس می‌توانی: سینه بالا، حرکت از آرنج شروع شود؛ اگر نه: لت با وزنِ متناسب و دامنهٔ کاملِ کشش در بالا.',
+        alt: 'لت دست‌جمع یا پول‌اور',
+        superset: 'پرس سینه دستگاه.' },
+      { name: 'پرس سینه دستگاه', type: 'compound', sets: 3, range: [10, 12], muscle: 'chest', section: 'main',
+        target: 'سینهٔ میانی (مسیرِ ثابت و امن)',
+        desc: 'برای ست‌هایِ نهایی و تا ناتوانیِ امن؛ دستگاه قابل‌تنظیم؛ کششِ عمیق در پایین و مکثِ ۱ ثانیه در انقباض.',
+        alt: 'پرس سینه هالتر یا دمبل',
+        superset: 'قایقی سیم‌کش.' },
+      { name: 'قایقی سیم‌کش', type: 'compound', sets: 3, range: [8, 12], muscle: 'lats', section: 'main',
+        target: 'پشتِ میانی + لات + رومبوئید',
+        desc: 'کششِ افقی با تنِ ثابت؛ دسته را به زیرِ دنده بکش، کتف جمع، سینه بالا؛ بدونِ تابِ تنه — انقباض را ۱ ثانیه نگه دار.',
+        alt: 'روئینگ دمبل تک‌دست یا تی‌بار',
+        superset: 'نشر خم دستگاه یا دمبل.' },
+      { name: 'نشر خم دستگاه یا دمبل', type: 'iso', sets: 3, range: [12, 15], muscle: 'rear', section: 'main',
+        target: 'پشت‌شانه (دلتوئید پشتی)',
+        desc: 'نمایِ سه‌بعدیِ شانه و وضعیتِ بدن؛ پشت‌شانه معمولاً کم‌تمرین‌ترین بخش است — وزنهٔ سبک، تکرارِ بالا، تراپس پایین.',
+        alt: 'فیس پول سیم‌کش (پشت‌شانه + روتاتور کاف)',
+        superset: 'نشر جانب سیم‌کش.' },
+      { name: 'نشر جانب سیم‌کش', type: 'iso', sets: 3, range: [12, 15], muscle: 'shoulders', section: 'main',
+        target: 'دلتوئیدِ میانی — پهنای شانه با تنشِ ثابت',
+        desc: 'کابل در تمامِ دامنه تنش دارد (برخلاف دمبل که پایینِ دامنه بی‌تنش است)؛ تک‌دست هم قابل اجراست.',
+        alt: 'نشر جانب دمبل',
+        superset: 'جلو بازو دمبل روی میز شیب‌دار.' },
+      { name: 'جلو بازو دمبل روی میز شیب‌دار', type: 'iso', sets: 3, range: [10, 12], muscle: 'arms', section: 'main',
+        target: 'بایسپس (کششِ بیشتر در دامنهٔ پایین)',
+        desc: 'روی میز شیب‌دار، آرنج ثابت و پشتِ بدن قرار می‌گیرد؛ بایسپس در کششِ کامل قرار می‌گیرد — کششِ زیرِ بار، رشدِ بیشتری می‌آورد؛ بدونِ تاب.',
+        alt: 'جلوبازو EZ یا لاری',
+        superset: 'پشت بازو بالای سر سیم‌کش.' },
+      { name: 'پشت بازو بالای سر سیم‌کش', type: 'iso', sets: 3, range: [10, 12], muscle: 'arms', section: 'main',
+        target: 'سرِ بلندِ تراپس‌بازو (بزرگ‌ترین سر)',
+        desc: 'بالاسر با طناب/میله؛ آرنج بالا و کنارِ سر؛ سرِ بلند در کششِ کاملِ زیرِ بار بهتر رشد می‌کند.',
+        alt: 'پشت بازو دمبل بالاسر یا کیک‌بک',
+        superset: '— (با جلو بازو شیب‌دار سوپرست شد).' }
+    ]
+  },
+  3: {
+    name: 'چهارشنبه — پایین‌تنه B (زنجیرهٔ پشتی + فیله + ساق)',
+    parts: 'همسترینگ + باسن + فیله + ساق · زیبایی: شکم',
+    focus: 'روزِ زنجیرهٔ پشتی: ددلیفتِ سنگینِ هفته + حرکاتِ تک‌پا برای رفعِ عدم‌تقارن. در aesthetics فیله، سولئوس و core؛ فیلهٔ قوی =کمردردِ کمتر و وضعیتِ بهتر.',
+    ex: [
+      { name: 'ددلیفت / تراپ‌بار', type: 'compound', sets: 3, range: [4, 6], muscle: 'legs', section: 'main',
+        target: 'زنجیرهٔ پشتیِ کامل (همسترینگ + باسن + فیله) + تراپس + گریپ',
+        desc: 'سنگین‌ترین حرکتِ هفته؛ کلِ بدن زیرِ بار. تراپ‌بار برای کمر امن‌تر است. Bracing (دمِ والسالوا) و ستونِ خنثی؛ به‌محضِ خراب‌شدنِ فرم، ست را تمام کن.',
+        superset: 'هایپراکستنشن — جفتِ فیله (با استراحتِ کاملِ ۲–۳ دقیقه).' },
+      { name: 'هاک اسکات / جلو اسکات', type: 'compound', sets: 3, range: [8, 10], muscle: 'quads', section: 'main',
+        target: 'چهارسر (تنِ عمودی = چهارسرِ بیشتر)',
+        desc: 'هاک، فشارِ کمر را حذف می‌کند؛ جلو اسکات تمرکز را به بالایِ پشت و core می‌برد. بر اساسِ وضعیتِ کمرت یکی را انتخاب کن.',
+        superset: 'پشت پا خوابیده — جفتِ چهارسر/همسترینگ.' },
+      { name: 'لانج بلغاری', type: 'compound', sets: 3, range: [8, 10], muscle: 'glutes', section: 'main',
+        target: 'باسن + چهارسر (تک‌پا)',
+        desc: 'اسپلیت اسکات با پایِ عقبِ بالا؛ فعال‌سازیِ باسن بسیار بالا و عدم‌تقارنِ چپ/راست را رفع می‌کند. تنِ کمی رو به جلو = باسنِ بیشتر.',
+        superset: 'ساق نشسته — جفتِ پا/ساق.' },
+      { name: 'هیپ‌تراست', type: 'compound', sets: 3, range: [8, 12], muscle: 'glutes', section: 'main',
+        target: 'باسنِ بزرگ (گلوتهٔ ماکسیموس)',
+        desc: 'انقباضِ اوجِ باسن زیرِ بار؛ در بالا ۱–۲ ثانیه squeeze کن. پادشاهِ hypertrophyِ باسن برای نمایِ از پشت و فرونت.',
+        superset: 'پلانک — جفتِ باسن/core.' },
+      { name: 'پشت پا خوابیده', type: 'iso', sets: 3, range: [10, 12], muscle: 'hamstrings', section: 'main',
+        target: 'همسترینگ',
+        desc: 'لگِ کِرل؛ لگن به پد چسبیده و منفیِ کنترل‌شده. مکملِ نسخهٔ نشسته (که کششِ بیشتری دارد).',
+        superset: '— (با هاک اسکات سوپرست شد).' },
+      { name: 'هایپراکستنشن (فیله)', type: 'iso', sets: 3, range: [12, 15], muscle: 'lowerback', section: 'aesthetics',
+        target: 'فیله (اکستنسورهای ستون) + باسن',
+        desc: 'فیلهٔ قوی = کمردردِ کمتر و وضعیتِ بهتر. در بالا هرگز بیش‌ازحد اکستنشن نرو — ستون در حالتِ خنثی؛ انقباض از ساقِ بدن نه از کمر.',
+        superset: 'پلانک — جفتِ فیله/شکم.' },
+      { name: 'ساق نشسته', type: 'iso', sets: 4, range: [12, 20], muscle: 'calves', section: 'aesthetics',
+        target: 'سولئوس (ساقِ عمقی)',
+        desc: 'زانویِ خم، تمرکز را از گاستروکنموس به سولئوس منتقل می‌کند؛ سولئوس به _ضخامتِ و پهنیِ_ ساق می‌انجامد. مکث در انقباض، منفیِ آهسته.',
+        superset: 'کرانچ — جفتِ ساق/شکم.' },
+      { name: 'پلانک', type: 'iso', sets: 3, range: [40, 60], muscle: 'abs', section: 'aesthetics',
+        target: 'Core (عرضیِ شکم — کمربندِ طبیعی)',
+        desc: 'ایزومتریکِ core؛ عرضیِ شکم مثلِ کمربندِ عملِ طبیعی از ستون محافظت می‌کند. بدن از سر تا پاشنه در یک خط؛ لگن نیفتد/بالا نرود. (تایم: ثانیه)',
+        superset: 'هایپراکستنشن — جفتِ core/فیله.' }
+    ]
+  }
+}
+// days of the week that have a gym session (0=Sun..6=Sat): شنبه/یکشنبه/دوشنبه + چهارشنبه
+export const GYM_DAYS = [6, 0, 1, 3]
+
+// ---------- how to progress (volumizing) — از خودِ برنامه ----------
+export const PROGRESSION_RULES: string[] = [
+  'استراحت: حرکاتِ اصلی ۲–۳ دقیقه؛ حرکاتِ تک‌مفصلی ۶۰–۹۰ ثانیه.',
+  'بیشترِ ست‌ها را با ۱ تا ۳ تکرارِ ذخیره (RIR) تمام کن؛ ناتوانیِ کامل در همهٔ ست‌ها ضروری نیست.',
+  'وقتی در همهٔ ست‌ها به بالاترینِ تعدادِ تکرار رسیدی، وزنه را ۲٫۵ تا ۵٪ افزایش بده.',
+  'ست‌های گرم‌کردن را قبل از حرکاتِ سنگین انجام بده؛ آن‌ها جزو ست‌های اصلی نیستند.',
+  'سه‌شنبه، پنجشنبه و جمعه ریکاوری؛ خواب و تغذیه برای رشدِ عضله به‌اندازهٔ تمرین اهمیت دارند.'
 ]
 
-// ---------- meals ----------
-export const MEALS_GYM = ['صبحانه', 'میان‌وعدهٔ صبح', 'ناهار', 'پیش‌تمرین', 'شام بعد باشگاه', 'قبل خواب']
-export const MEALS_REST = ['صبحانه', 'میان‌وعدهٔ صبح', 'ناهار', 'میان‌وعدهٔ عصر', 'شام', 'قبل خواب']
+// compound: 2–3 min, isolation: 60–90 s (طبق راهنمای برنامه)
+export const restFor = (type: 'compound' | 'iso'): number => type === 'compound' ? 150 : 75
+
+export interface MiniTemplate { name: string; muscle: string; sets: number; range: [number, number]; rest: number; desc: string }
+export const MINI: MiniTemplate[] = [
+  { name: 'کمک زیربغل (Low Pulley)', muscle: 'lats', sets: 2, range: [10, 12], rest: 60, desc: 'ایزولهٔ تک‌دستِ لات؛ دامنهٔ کامل و رفعِ عدم‌تقارنِ چپ/راست.' },
+  { name: 'فلای زیربغل (Cable)', muscle: 'lats', sets: 2, range: [12, 15], rest: 60, desc: 'کششِ لات با تنشِ ثابتِ کابل؛ برای پهنایِ پشت.' },
+  { name: 'هایپراکستنشن', muscle: 'lowerback', sets: 3, range: [12, 15], rest: 45, desc: 'فیله و باسن؛ وضعیتِ body و پیشگیری از کمردرد.' },
+  { name: 'شراگ', muscle: 'traps', sets: 3, range: [10, 12], rest: 60, desc: 'تراپسِ بالایی؛ زیباییِ گردن/کول.' },
+  { name: 'رِیست کِرل', muscle: 'forearms', sets: 3, range: [15, 20], rest: 45, desc: 'فلکسورهایِ ساعد؛ گریپ در ددلیفت/روئینگ.' },
+  { name: 'کِرل معکوس', muscle: 'forearms', sets: 3, range: [15, 20], rest: 45, desc: 'اکستنسورهایِ ساعد؛ تعادلِ مچ و گریپ.' },
+  { name: 'گردن دمبل (جلو)', muscle: 'neck', sets: 3, range: [12, 20], rest: 60, desc: 'فلکسورهایِ گردن؛ سبک و کنترل‌شده، منفیِ ۴ ثانیه.' },
+  { name: 'گردن سیم‌کش', muscle: 'neck', sets: 3, range: [12, 20], rest: 60, desc: 'گردن با تنشِ ثابتِ کابل؛ هر دو جهت را در هفته بزن.' },
+  { name: 'فلای پشت‌شانه', muscle: 'rear', sets: 3, range: [12, 15], rest: 45, desc: 'پشت‌شانه؛ نمایِ سه‌بعدیِ شانه و posture.' },
+  { name: 'نشر جانب دمبل', muscle: 'shoulders', sets: 3, range: [12, 15], rest: 60, desc: 'دلتوئیدِ میانی؛ پهنایِ شانه («شانهٔ V»).' },
+  { name: 'جلوبازو چکشی', muscle: 'arms', sets: 3, range: [10, 12], rest: 60, desc: 'براکیالیس؛ قطرِ باز از نمایِ جانبی.' },
+  { name: 'پشت‌بازو کابل', muscle: 'arms', sets: 3, range: [10, 12], rest: 60, desc: 'سرِ جانبیِ تراپس‌بازو؛ کاتِ بازو.' }
+]
+
+// ---------- meals (with purpose + what to add) ----------
+export interface MealPlan {
+  name: string
+  why: string  // هدف: این وعده چه کارِ علمی می‌کند
+  add: string  // چه چیزی اضافه کنیم بهتر می‌شود
+}
+
+export const MEALS_GYM: MealPlan[] = [
+  { name: 'صبحانه', why: 'گلیکوژنِ کبد را بعد از خوابِ شب پر می‌کند و از catabolismِ عضله در ساعاتِ اولِ روز جلوگیری می‌کند؛ پروتئین + کربوهیدراتِ پیچیده = انرژیِ پایدار.', add: 'تخم‌مرغ + جو دوسر + کرهٔ بادام؛ یک میوه (موز/توت) برای پتاسیم و آنتی‌اکسیدان؛ اگر تمرینِ chiều داری، کربوهیدرات را بیشتر کن.' },
+  { name: 'میان‌وعدهٔ صبح', why: 'قندِ خون و اسیدهای آمینهٔ پلاسمایی را بینِ وعده‌ها ثابت نگه می‌دارد؛ از افتِ انرژی و تحلیلِ عضله جلوگیری می‌کند.', add: 'ماستِ یونانی + مغزها، یا میوه + بادام؛ اگر پروتئینِ روز کم است، یک اسکوپ وی اضافه کن.' },
+  { name: 'ناهار', why: 'وعدهٔ اصلیِ روز: کربوهیدرات برای انرژیِ بعدازظهر و پروتئینِ کم‌چرب برای ترمیمِ بافتِ عضلانی؛ فیله و سبزیجاتِ برگ‌سبز برای ریزمغذی‌ها.', add: 'برنجِ قهوه‌ای/کینوا به‌جایِ سفید؛ سالادِ بزرگ + روغنِ زیتون (چربیِ خوب برای هورمون‌ها)؛ حبوبات اگر پروتئین کم است.' },
+  { name: 'پیش‌تمرین', why: '۱–۲ ساعت قبلِ تمرین: کربوهیدراتِ زودجذب برای عملکرد و توانِ بهتر، پروتئینِ متوسط برای شروعِ MPS حینِ تمرین؛ تمرینِ با معدهٔ خالی = افتِ قدرت.', add: 'موز + قهوه (کافئین ۳۰–۶۰ دقیقه قبل، توان و استقامت را بالا می‌برد)؛ اگر فاصله تا وعدهٔ بعدی زیاد است، کمی وی.' },
+  { name: 'شام بعد باشگاه', why: 'پنجرهٔ آنابولیک: کربوهیدرات گلیکوژن را پر می‌کند و پروتئینِ باکیفیت، سنتزِ پروتئینِ عضلانی (MPS) را بلافاصله بعدِ تمرین بالا می‌برد.', add: '۱–۲ ساعت بعدِ تمرین: مرغ/ماهی + برنجِ سفید/سیب‌زمینی؛ کراتین (۳–۵ گرم) را با همین وعده و همراه کربوهیدرات بخور (جذبش بهتر می‌شود).' },
+  { name: 'قبل خواب', why: 'پروتئینِ دیرهضم (کازئین) در طولِ شب آزاد می‌شود و از catabolism جلوگیری می‌کند؛ خوابِ کافی با رشدِ عضله گره خورده است.', add: 'ماستِ یونانی/پنیرِ Cottage یا کازئین؛ یک مشتِ مغزها (چربیِ دیرهضم)؛ اگر کات هستی، کربوهیدراتِ شب را کم کن.' }
+]
+
+export const MEALS_REST: MealPlan[] = [
+  { name: 'صبحانه', why: 'روزِ استراحت به کربوهیدراتِ کمتری نیاز داری؛ پروتئینِ بالا + چربیِ خوب + سبزیجات = سیری و حفظِ عضله بدونِ کالریِ اضافه.', add: 'تخم‌مرغ + آووکادو + نانِ سبوس‌دار؛ سبزیجاتِ آزاد؛ اگر گرسنه‌ای، حجمِ سبزیجات را بالا ببر نه نان را.' },
+  { name: 'میان‌وعدهٔ صبح', why: 'ثابت نگه‌داشتنِ اسیدهای آمینه و قندِ خون بینِ وعده‌ها؛ جلوگیری از پرخوریِ وعدهٔ بعد.', add: 'ماست + دانه‌های چیا/توت؛ یا چند بادام + یک میوه.' },
+  { name: 'ناهار', why: 'وعدهٔ اصلی؛ در روزِ استراحت کربوهیدرات را متوسط و پروتئین/فیله را بالا نگه دار تا سیریِ طولانی و عضله‌سازی ادامه یابد.', add: 'سینهٔ مرغ/ماهی + برنجِ قهوه‌ای کم + سالادِ بزرگ با روغنِ زیتون؛ عدس/لوبیا برای فیله و پروتئینِ گیاهی.' },
+  { name: 'میان‌وعدهٔ عصر', why: 'پرکردنِ شکافِ بینِ ناهار و شام؛ از افتِ انرژی و گرسنگیِ کاذبِ شبانه جلوگیری می‌کند.', add: 'هویج/خیار + حمص؛ یا یک مشتِ آجیلِ خام (انرژیِ متعادل).' },
+  { name: 'شام', why: 'سبک‌تر از ناهار: پروتئینِ کم‌چرب + سبزیجاتِ پختة؛ هضمِ سنگینِ شبانه خواب را خراب می‌کند و خواب = ریکاوری.', add: 'ماهی/مرغِ گریل + سبزیجاتِ بخارپز؛ اگر حجم‌گیری می‌کنی، کمی سیب‌زمینی/برنجِ قهوه‌ای اضافه کن.' },
+  { name: 'قبل خواب', why: 'کازئین/پروتئینِ دیرهضم برای حفظِ عضله در خواب؛ منیزیم و رویِ این وعده به کیفیتِ خواب و ریکاوری کمک می‌کنند.', add: 'ماستِ یونانی یا کازئین + چندِ بادام/کدو (منیزیم)؛ از کافئین و شکر بعد از ساعتِ ۱۸ پرهیز کن.' }
+]
 
 // ---------- supplements & injections (patterns; doses are physician-set) ----------
 export const SUPPLEMENTS: SupplementPlan[] = [
-  { name: 'کراتین مونوهیدرات', day: 'هر روز', slot: 'بعد از تمرین (روز باشگاه) یا با شام — ۱۹:۳۰', dose: '۳–۵ گرم', note: 'با مایعات کافی؛ روزی یک‌بار ثابت' },
-  { name: 'امگا۳', day: 'هر روز', slot: 'با ناهار — ۱۲:۳۰', dose: '۱–۲ کپسول', note: 'چربی ناهار جذبش را بالا می‌برد' },
-  { name: 'ویتامین D3', day: 'هر روز', slot: 'با ناهار — ۱۲:۳۰', dose: 'طبق آزمایش (معمولا‌ً ۱۰۰۰–۲۰۰۰ IU)', note: 'چربی‌محلول؛ دوز با آزمایش تنظیم' },
-  { name: 'ویتامین C', day: 'هر روز', slot: 'با صبحانه — ۰۷:۲۵', dose: '۲۰۰–۵۰۰ mg', note: 'آسیب‌پذیر حرارت؛ با غذای گرم نخور' },
-  { name: 'B-کمپلکس', day: 'هر روز', slot: 'با صبحانه — ۰۷:۲۵', dose: '۱ کپسول', note: 'صبح بخور (شب خواب را بر هم می‌زند)' }
+  { name: 'ویتامین D3', day: 'روز تمرین', slot: 'صبحانه', dose: '۱۰۰۰ واحد', note: 'همراه غذا' },
+  { name: 'امگا ۳', day: 'روز تمرین', slot: 'ناهار یا شام', dose: 'مقدارِ معمولِ روزانه', note: 'همراه وعدهٔ غذایی' },
+  { name: 'کراتین مونوهیدرات', day: 'روز تمرین', slot: 'بعد از تمرین', dose: '۳–۵ گرم', note: 'همراه آب یا وعدهٔ غذایی' },
+  { name: 'B6 + منیزیم', day: 'روز تمرین', slot: 'شب، بعد از شام', dose: 'طبق دوزِ روی بسته', note: 'مطابق دستور محصول' },
+  { name: 'ویتامین D3', day: 'روز استراحت', slot: 'همراه صبحانه یا ناهار', dose: '۱۰۰۰ واحد', note: 'همان مقدار روزِ تمرین' },
+  { name: 'امگا ۳', day: 'روز استراحت', slot: 'همراه یکی از وعده‌های اصلی', dose: 'همان مقدار روزِ تمرین', note: '—' },
+  { name: 'کراتین مونوهیدرات', day: 'روز استراحت', slot: 'هر زمانی از روز (ترجیحاً همراه صبحانه/ناهار)', dose: '۳–۵ گرم', note: 'مصرفِ روزانه، ذخایرِ کراتینِ عضلات را حفظ می‌کند' },
+  { name: 'B6 + منیزیم', day: 'روز استراحت', slot: 'شب، بعد از شام', dose: 'طبق دستور محصول', note: '—' }
+]
+export const SUPP_NOTES: string[] = [
+  'کراتین را فقط به روزهای باشگاه محدود نکن؛ مصرفِ روزانه باعث حفظِ ذخایرِ کراتینِ عضلات می‌شود.',
+  'دوزِ معمولِ نگهدارندهٔ کراتینِ مونوهیدرات ۳ تا ۵ گرم در روز است و نیازی به دورهٔ بارگذاری نداری.',
+  'این زمان‌بندی برای راحتی و نظمِ مصرف است؛ برای بیشترِ این مکمل‌ها ساعتِ دقیق، اهمیتِ کمتری از مصرفِ منظم و دوزِ مناسب دارد.',
+  'روزهای تمرین: شنبه/یکشنبه/دوشنبه/چهارشنبه · روزهای استراحت: سه‌شنبه/پنجشنبه/جمعه.',
+  'در صورتِ بیماری، مصرفِ دارو یا مشکلِ کلیه/کبد، دوز را با پزشک یا متخصص چک کن.'
 ]
 export const INJECTIONS: InjectionPlan[] = [
   { name: 'سوستانون (Propionate)', pattern: 'هر ۲ روز', days: [6, 1, 3, 5], time: '۲۱:۰۰', note: 'نیمه‌عمر کوتاه؛ چرخش محل تزریق؛ شب‌ها مناسب‌تر', dose: 'دوز را پزشک تعیین می‌کند' },
@@ -114,14 +303,16 @@ export const INJECTIONS: InjectionPlan[] = [
 
 // ---------- build a session skeleton from the template for a weekday ----------
 export function buildSession(dayISO: string, weekday: number): SessionRecord {
-  const t = SESSIONS[weekday] ?? SESSIONS[6]
+  const t = SESSIONS[weekday]
+  // rest day (no template): empty skeleton for weight/food logging only
+  if (!t) return { day: dayISO, ex: [], mini: [], vol: 0, dur: 0 }
   const ex: GymExercise[] = t.ex.map(e => ({
     name: e.name,
     type: e.type,
     sets: e.sets,
     range: e.range,
     muscle: e.muscle,
-    rest: e.type === 'compound' ? 120 : 75,
+    rest: restFor(e.type),
     rows: Array.from({ length: e.sets }, () => ({ w: 0, r: 0, rir: 2 }))
   }))
   return { day: dayISO, ex, mini: [], vol: 0, dur: Math.round(ex.reduce((s, e) => s + exTime(e.sets, e.muscle), 0)) }
@@ -191,6 +382,90 @@ export function recScore(r?: Recovery): number | null {
   return Math.max(0, Math.min(100, Math.round(s)))
 }
 
+// ---------- daily / weekly / monthly aggregation ----------
+export type AggGran = 'daily' | 'weekly' | 'monthly'
+
+export interface AggPoint {
+  key: string
+  label: string
+  from: string
+  to: string
+  sessions: number
+  vol: number
+  mealsPct: number | null
+  rec: number | null
+}
+
+// Saturday-start week (Iranian week), same rule as the injection calendar
+export function weekStartISO(iso: string): string {
+  return addDaysISO(iso, -((isoWeekday(iso) + 1) % 7))
+}
+
+function mealsPctOf(rec: SessionRecord): number | null {
+  if (!rec.food) return null
+  const vals = Object.values(rec.food.meals)
+  if (!vals.length) return null
+  return Math.round(vals.filter(Boolean).length / 6 * 100)
+}
+
+export function gymAgg(gym: GymData, gran: AggGran, count: number, endISO: string): AggPoint[] {
+  const periods: { key: string; label: string; from: string; to: string }[] = []
+  if (gran === 'daily') {
+    for (let i = count - 1; i >= 0; i--) {
+      const d = addDaysISO(endISO, -i)
+      const j = dateToJalali(d)
+      periods.push({ key: d, label: `${toFaDigits(j.day)} ${MONTHS_FA[j.month - 1].slice(0, 4)}`, from: d, to: d })
+    }
+  } else if (gran === 'weekly') {
+    const ws = weekStartISO(endISO)
+    for (let i = count - 1; i >= 0; i--) {
+      const from = addDaysISO(ws, -i * 7)
+      const to = addDaysISO(from, 6)
+      const j = dateToJalali(from)
+      periods.push({ key: from, label: `${toFaDigits(j.day)} ${MONTHS_FA[j.month - 1].slice(0, 4)}`, from, to })
+    }
+  } else {
+    const endJ = dateToJalali(endISO)
+    for (let i = count - 1; i >= 0; i--) {
+      const j = addMonthsJalali({ ...endJ, day: 1 }, -i)
+      const from = jalaliToISO(j.year, j.month, 1)
+      const to = jalaliToISO(j.year, j.month, jalaliMonthDays(j.year, j.month))
+      periods.push({ key: from, label: `${MONTHS_FA[j.month - 1]} ${toFaDigits(j.year % 100)}`, from, to })
+    }
+  }
+  const sessions = Object.values(gym.sessions ?? {})
+  const recovery = gym.recovery ?? {}
+  return periods.map(p => {
+    const inPeriod = sessions.filter(s => s.day >= p.from && s.day <= p.to && (s.vol ?? 0) > 0)
+    const vol = inPeriod.reduce((s, x) => s + (x.vol ?? 0), 0)
+    const meals = inPeriod.map(mealsPctOf).filter((x): x is number => x != null)
+    const recVals = Object.keys(recovery)
+      .filter(k => k >= p.from && k <= p.to)
+      .map(k => recScore(recovery[k]))
+      .filter((x): x is number => x != null)
+    return {
+      ...p,
+      sessions: inPeriod.length,
+      vol,
+      mealsPct: meals.length ? Math.round(meals.reduce((a, b) => a + b, 0) / meals.length) : null,
+      rec: recVals.length ? Math.round(recVals.reduce((a, b) => a + b, 0) / recVals.length) : null
+    }
+  })
+}
+
+export function aggSummary(points: AggPoint[]): { sessions: number; vol: number; mealsPct: number | null; rec: number | null } {
+  const sessions = points.reduce((s, p) => s + p.sessions, 0)
+  const vol = points.reduce((s, p) => s + p.vol, 0)
+  const meals = points.map(p => p.mealsPct).filter((x): x is number => x != null)
+  const rec = points.map(p => p.rec).filter((x): x is number => x != null)
+  return {
+    sessions,
+    vol,
+    mealsPct: meals.length ? Math.round(meals.reduce((a, b) => a + b, 0) / meals.length) : null,
+    rec: rec.length ? Math.round(rec.reduce((a, b) => a + b, 0) / rec.length) : null
+  }
+}
+
 // ---------- progression intelligence ----------
 export function progressionIntel(recs: SessionRecord[]): string[] {
   const sorted = recs.slice().sort((a, b) => a.day.localeCompare(b.day))
@@ -209,7 +484,7 @@ export function progressionIntel(recs: SessionRecord[]): string[] {
     }
   }
   const out: string[] = []
-  if (inc) out.push('در ۳ جلسهٔ اخیر حجم تمرینی صعودی بوده. اگر همهٔ ست‌ها به سقف تکرار رسیده، جلسهٔ بعد وزنه را ~۲٫۵٪ بالاتر ببر (مشروط به حفظ فرم).')
+  if (inc) out.push('در ۳ جلسهٔ اخیر حجم تمرینی صعودی بوده. اگر همهٔ ست‌ها به سقف تکرار رسیده، جلسهٔ بعد وزنه را ۲٫۵ تا ۵٪ بالاتر ببر (مشروط به حفظ فرم).')
   else out.push('حجم تمرینی ۳ جلسهٔ اخیر نوسان/افت داشته. اول کیفیت ریکاوری و خواب را بررسی کن، بعد شدت را تنظیم کن.')
   if (plateaus.length) out.push('احتمال Plateau در: ' + [...new Set(plateaus)].slice(0, 3).join('، ') + ' (وزن و تکرار چند ست متوالی ثابت). پیشنهاد: تغییر فرم، افزودن رپ، یا کاهش موقت حجم.')
   out.push('این تحلیل بر پایهٔ دادهٔ خودت است؛ قبل از افزایش بیشتر حجم، ریکاوری را چک کن.')
