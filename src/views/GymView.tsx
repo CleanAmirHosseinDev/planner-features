@@ -11,6 +11,8 @@ import {
   exTime, est1rm, lastWeight, bmi, estFat, nutrition, recScore,
   progressionIntel, bodyAnalysis, gymAgg, aggSummary, type AggGran,
   type SessionTemplate, type MealPlan,
+  PROGRAM_TITLE, PROGRAM_SUBTITLE, PROGRAM_GOAL, WEEK_LAYOUT,
+  EXECUTION_RULES, PROGRESS_PRINCIPLES, FINAL_GOAL,
   BLOOD_REFS, URINE_REFS, extractPdfText, parseBloodTestText, analyzeItems, testSummary, type TestFlag
 } from '../lib/gymEngine'
 
@@ -166,37 +168,45 @@ function SessionTab({ db, sel }: { db: DBShape; sel: string }) {
       {isGym && template && (
         <div className="card">
           <h3>{template.name}</h3>
-          <p className="note" style={{ margin: '2px 0 8px' }}>{template.parts}</p>
-          <p className="note" style={{ background: 'var(--card2)', borderRadius: 10, padding: '8px 10px' }}>{template.focus}</p>
-          {(['main', 'aesthetics'] as const).map(sec => {
-            const list = template.ex.filter(e => e.section === sec)
-            if (!list.length) return null
-            return (
-              <div key={sec}>
-                <h4 style={{ fontSize: 13, margin: '12px 0 2px', color: sec === 'main' ? 'var(--ac)' : 'var(--purple)' }}>
-                  {sec === 'main' ? '💪 حرکات اصلی روز' : '✨ زیبایی اندام'}
-                </h4>
-                {list.map((e, i) => (
-                  <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--bd)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
-                      <b style={{ fontSize: 13.5 }}>{e.name}</b>
-                      <span className="note mono">{toFaDigits(e.sets)}×{toFaDigits(e.range[0])}–{toFaDigits(e.range[1])} · {toFaDigits(Math.round(exTime(e.sets, e.muscle)))} دقیقه</span>
-                    </div>
-                    <div className="note">🎯 هدف: {e.target} · {e.type === 'compound' ? 'Compound (چندمفصلی)' : 'Isolation (تکمفصلی)'}</div>
-                    <div className="note">{e.desc}</div>
-                    {e.alt && <div className="help">🔄 جایگزین: {e.alt}</div>}
-                    {e.superset && <div className="help">⚡ سوپرست: {e.superset}</div>}
-                  </div>
-                ))}
+          <p className="note" style={{ margin: '2px 0 4px' }}>بخش‌ها: {template.parts}</p>
+          <p className="note" style={{ background: 'var(--card2)', borderRadius: 10, padding: '8px 10px' }}>منطق روز: {template.focus}</p>
+          {template.ex.map((e, i) => (
+            <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--bd)' }}>
+              <b style={{ fontSize: 13.5 }}>{toFaDigits(i + 1)}) {e.name} ({e.en})</b>
+              <div className="note mono" style={{ marginTop: 2 }}>
+                {e.typeText} · {toFaDigits(e.sets)} ست × {toFaDigits(e.range[0])}–{toFaDigits(e.range[1])} تکرار{e.setsNote ? ` ${e.setsNote}` : ''} · استراحت {e.restText}
               </div>
-            )
-          })}
+              <div className="note" style={{ marginTop: 2 }}>🎯 هدف: {e.target}</div>
+              <div className="note">📖 {e.desc}</div>
+              {e.alt && <div className="help">🔄 جایگزین: {e.alt}</div>}
+              {e.superset && <div className="help">⚡ سوپرست: {e.superset}</div>}
+            </div>
+          ))}
           <p className="note" style={{ marginTop: 8 }}>
-            تایم مستقیم کل ≈ {toFaDigits(Math.round(template.ex.reduce((s, e) => s + exTime(e.sets, e.muscle), 0)))} دقیقه ·
-            حداقل زیبایی هفتگی: شکم/فیله ۱۲، ساعد ۸، کول ۶، گردن ۵، عضلات ریز ۱۰ دقیقه
+            تایم مستقیم کل ≈ {toFaDigits(Math.round(template.ex.reduce((s, e) => s + exTime(e.sets, e.muscle), 0)))} دقیقه
           </p>
         </div>
       )}
+
+      <div className="card">
+        <h3>📜 {PROGRAM_TITLE}</h3>
+        <p className="note">{PROGRAM_SUBTITLE}</p>
+        <p className="note" style={{ marginTop: 4 }}>{PROGRAM_GOAL}</p>
+        <p className="note" style={{ marginTop: 4 }}>{WEEK_LAYOUT}</p>
+      </div>
+
+      <div className="card">
+        <h3>📋 قوانین اجرای برنامه</h3>
+        {EXECUTION_RULES.map((r, i) => <p key={i} className="note" style={{ margin: '3px 0' }}>• {r}</p>)}
+        <h4 style={{ fontSize: 13.5, margin: '14px 0 4px', color: 'var(--ac)' }}>اصول پیشرفت و اجرای برنامه</h4>
+        {PROGRESS_PRINCIPLES.map(p => (
+          <div key={p.title} style={{ margin: '8px 0' }}>
+            <b style={{ fontSize: 12.5 }}>{p.title}</b>
+            {p.lines.map((l, i) => <p key={i} className="note" style={{ margin: '2px 0' }}>• {l}</p>)}
+          </div>
+        ))}
+        <p className="note" style={{ marginTop: 10, background: 'var(--card2)', borderRadius: 10, padding: '8px 10px' }}>{FINAL_GOAL}</p>
+      </div>
     </>
   )
 }
@@ -294,8 +304,8 @@ function ExerciseCard({ e, info, onRow }: { e: GymExercise; info?: SessionTempla
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-        <b>{e.name} {isPR && <span className="pill" style={{ background: 'var(--warn)', color: '#fff' }}>PR</span>}</b>
-        <span className="note">{e.type === 'compound' ? 'Compound' : 'Iso'} · استراحت {toFaDigits(e.rest)}s</span>
+        <b>{e.name}{e.en ? ` (${e.en})` : ''} {isPR && <span className="pill" style={{ background: 'var(--warn)', color: '#fff' }}>PR</span>}</b>
+        <span className="note">{e.typeText ?? (e.type === 'compound' ? 'Compound' : 'Iso')} · استراحت {e.restText ?? toFaDigits(e.rest) + ' ثانیه'}</span>
       </div>
       {info && (
         <>
@@ -536,7 +546,7 @@ function RecoveryTab({ db, sel }: { db: DBShape; sel: string }) {
         <ul style={{ paddingInlineStart: 18, fontSize: 13 }}>
           <li>۷ تا ۱۰ هزار قدم در روز؛ پیاده‌روی پنجشنبه و جمعه</li>
           <li>کشش و تحرک مفاصل ۱۰ دقیقه بعد تمرین یا شب</li>
-          <li>دیلود هر ۴ تا ۶ هفته (۲۴–۳۰ آذر با ۴۰٪ ست کمتر)</li>
+          <li>دیلود: هر ۵ تا ۸ هفته — اگر افت عملکرد یا خستگی انباشته ایجاد شد، یک هفته حجم تمرین را حدود ۳۰ تا ۵۰٪ کاهش بده (طبق اصول برنامه)</li>
           <li><b>آب‌درمانی:</b> بعد از جلسهٔ سنگین پا (یکشنبه/چهارشنبه) → دوش <u>سرد</u> ۱۰–۲۰ ثانیه برای کاهش التهاب؛ بعد از بالاتنه → حمام <u>داغ</u> کوتاه برای ریلکس و خواب بهتر. در دوران استرویید به‌خاطر حساسیت عروقی ملایم باش.</li>
           <li>درد تیز مفصل یا تاندون = توقف و استراحت</li>
         </ul>

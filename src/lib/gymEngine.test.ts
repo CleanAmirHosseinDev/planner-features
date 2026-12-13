@@ -34,19 +34,32 @@ describe('gymEngine weekly split (new 4-day program)', () => {
     expect(SESSIONS[5]).toBeUndefined() // جمعه استراحت
   })
 
-  it('every template exercise has scientific info: desc, target, section, superset on main', () => {
+  it('every template exercise carries the full program info verbatim-style fields', () => {
     for (const wd of GYM_DAYS) {
       const t = SESSIONS[wd]
       expect(t.focus.length).toBeGreaterThan(20)
-      const hasAesthetics = t.ex.some(e => e.section === 'aesthetics')
-      expect(hasAesthetics, `day ${wd} should include an aesthetics section`).toBe(true)
+      expect(t.parts.length).toBeGreaterThan(5)
+      expect(t.name.length).toBeGreaterThan(3)
       for (const e of t.ex) {
         expect(e.desc.length).toBeGreaterThan(20)
         expect(e.target.length).toBeGreaterThan(3)
+        expect(e.alt.length).toBeGreaterThan(3)
         expect(['main', 'aesthetics']).toContain(e.section)
         expect(e.sets).toBeGreaterThan(0)
+        expect(e.range[1]).toBeGreaterThanOrEqual(e.range[0])
+        expect(e.en.length).toBeGreaterThan(2)
+        expect(e.typeText.length).toBeGreaterThan(2)
+        expect(e.restText).toMatch(/ثانیه/)
+        expect(e.restSec).toBeGreaterThan(0)
       }
     }
+  })
+
+  it('exercise counts match the program: Upper A 10, Lower A 8, Upper B 11, Lower B 9', () => {
+    expect(SESSIONS[6].ex).toHaveLength(10)
+    expect(SESSIONS[0].ex).toHaveLength(8)
+    expect(SESSIONS[2].ex).toHaveLength(11)
+    expect(SESSIONS[3].ex).toHaveLength(9)
   })
 
   it('every MINI item has a description', () => {
@@ -58,6 +71,10 @@ describe('gymEngine weekly split (new 4-day program)', () => {
     const gymDay = buildSession('2026-12-05', 6) // شنبه
     expect(gymDay.ex.length).toBeGreaterThan(5)
     expect(gymDay.dur).toBeGreaterThan(0)
+    // استراحت و برچسب نوع، عیناً از خود برنامه می‌آید
+    expect(gymDay.ex[0].rest).toBe(SESSIONS[6].ex[0].restSec)
+    expect(gymDay.ex[0].restText).toBe(SESSIONS[6].ex[0].restText)
+    expect(gymDay.ex[0].typeText).toBe(SESSIONS[6].ex[0].typeText)
     const restDay = buildSession('2026-12-07', 1) // دوشنبه
     expect(restDay.ex).toHaveLength(0)
     expect(restDay.vol).toBe(0)

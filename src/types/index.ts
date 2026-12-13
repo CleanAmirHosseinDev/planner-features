@@ -167,7 +167,10 @@ export interface GymSetRow { w: number; r: number; rir: number }
 
 export interface GymExercise {
   name: string
+  en?: string // نام انگلیسی طبق برنامه
   type: 'compound' | 'iso'
+  typeText?: string // برچسب دقیق نوع طبق برنامه (Compound / Isolation / Core / ...)
+  restText?: string // متن دقیق استراحت طبق برنامه (مثلاً «۱۵۰–۱۸۰ ثانیه»)
   sets: number
   range: [number, number]
   muscle: string
