@@ -33,9 +33,9 @@ describe('weeklyReport', () => {
     const db = dbWith({
       planner: { records: { '2026-12-06': { done: { a: true, b: true } } } },
       dailyTemplate: [
-        { id: 'a', title: 'x', category: 'work', recurring: true },
-        { id: 'b', title: 'y', category: 'gym', recurring: true },
-        { id: 'c', title: 'z', category: 'study', recurring: false }
+        { id: 'a', title: 'x', category: 'work', recurring: false, date: '2026-12-06' },
+        { id: 'b', title: 'y', category: 'gym', recurring: false, date: '2026-12-06' },
+        { id: 'c', title: 'z', category: 'study', recurring: false, date: '2026-12-06' }
       ],
       gym: { ...EMPTY_DB.gym, sessions: { '2026-12-06': sess } },
       transactions: txs,
@@ -43,8 +43,10 @@ describe('weeklyReport', () => {
     })
     const s = buildWeeklyStats(db, 0, '2026-12-07')
     expect(s.planner.totalDone).toBe(2)
-    expect(s.planner.daysTracked).toBe(3) // روزهای شنبه تا دوشنبه که آیتم دارند و از امروز نگذشته‌اند
-    expect(s.planner.avgPct).toBe(22) // (0 + 67 + 0) / 3
+    expect(s.planner.daysTracked).toBe(1) // فقط روزهایی که آیتمِ مخصوصِ خودشان دارند
+    expect(s.planner.avgPct).toBe(67) // 2 از 3 آیتم در 12-06
+    expect(s.days[0].plannerPct).toBeNull() // 12-05 آیتمی ندارد
+    expect(s.days[2].plannerPct).toBeNull() // 12-07 آیتمِ خودش را ندارد
     expect(s.days[3].plannerPct).toBeNull() // روزهای آیندهٔ هفته شمرده نمی‌شوند
     expect(s.gym.sessionCount).toBe(1)
     expect(s.gym.vol).toBe(1500)
@@ -56,12 +58,13 @@ describe('weeklyReport', () => {
     expect(s.goals[0].pct).toBe(50)
   })
 
-  it('per-day items count only on their own day', () => {
+  it('per-day items count only on their own day; legacy dateless items count nowhere', () => {
     const db = dbWith({
       planner: { records: { '2026-12-06': { done: { a: true } }, '2026-12-07': { done: {} } } },
       dailyTemplate: [
         { id: 'a', title: 'x', category: 'work', recurring: false, date: '2026-12-06' },
-        { id: 'b', title: 'y', category: 'gym', recurring: false, date: '2026-12-07' }
+        { id: 'b', title: 'y', category: 'gym', recurring: false, date: '2026-12-07' },
+        { id: 'legacy', title: 'q', category: 'work', recurring: true } // قدیمی، بدونِ date
       ]
     })
     const s = buildWeeklyStats(db, 0, '2026-12-07')
@@ -69,6 +72,6 @@ describe('weeklyReport', () => {
     expect(s.days[1].plannerPct).toBe(100) // 12-06: یک آیتم، تیک‌خورده
     expect(s.days[2].plannerPct).toBe(0) // 12-07: آیتم دارد، تیک ندارد
     expect(s.planner.totalDone).toBe(1)
-    expect(s.planner.totalCount).toBe(2)
+    expect(s.planner.totalCount).toBe(2) // آیتمِ بدونِ date هیچ‌جا شمرده نمی‌شود
   })
 })

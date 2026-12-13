@@ -32,8 +32,8 @@ export default function PlannerView({ db }: { db: DBShape }) {
   const dayRec = records[sel] ?? { done: {} }
   const streak = (db.planner.streak as number) ?? 0
 
-  // آیتم‌های هر روز فقط برای همان روز: آیتمِ بدونِ date هرروزه، آیتمِ با date فقط همان روز
-  const itemsFor = (day: string) => allItems.filter(it => !it.date || it.date === day)
+  // هر آیتم فقط مخصوص روزِ خودش است — هیچ آیتمی بین روزها مشترک نیست
+  const itemsFor = (day: string) => allItems.filter(it => it.date === day)
 
   // درصد یک روز: اگر آن روز آیتمی ندارد null (آن روز اصلاً برنامه نداشته)
   const dayPct = (day: string): number | null => {
@@ -47,7 +47,6 @@ export default function PlannerView({ db }: { db: DBShape }) {
   const [newTitle, setNewTitle] = useState('')
   const [newCat, setNewCat] = useState('work')
   const [newTime, setNewTime] = useState('')
-  const [newRecur, setNewRecur] = useState(false)
 
   const shift = (n: number) => {
     const next = addDaysISO(sel, n)
@@ -59,8 +58,8 @@ export default function PlannerView({ db }: { db: DBShape }) {
     if (!newTitle.trim()) return
     addDailyItem({
       id: 'di-' + Date.now(), title: newTitle.trim(), category: newCat,
-      time: newTime || undefined, recurring: newRecur,
-      date: newRecur ? undefined : sel
+      time: newTime || undefined, recurring: false,
+      date: sel
     })
     setNewTitle(''); setNewTime('')
   }
@@ -172,7 +171,7 @@ export default function PlannerView({ db }: { db: DBShape }) {
               <input type="checkbox" checked={done} onChange={() => toggle(it.id)} style={{ marginTop: 4 }} />
               <div style={{ flex: 1 }}>
                 <b style={{ textDecoration: done ? 'line-through' : 'none' }}>{it.title}</b>
-                <div className="note">{cat?.name}{it.time ? ` · ${toFaDigits(it.time)}` : ''}{it.recurring ? ' · تکراری (هر روز)' : ''}</div>
+                <div className="note">{cat?.name}{it.time ? ` · ${toFaDigits(it.time)}` : ''}</div>
               </div>
               <button className="btn bad sm" onClick={e => { e.preventDefault(); removeDailyItem(it.id) }}>✕</button>
             </label>
@@ -261,7 +260,7 @@ export default function PlannerView({ db }: { db: DBShape }) {
       </div>
 
       <div className="card">
-        <h3>افزودن آیتم {newRecur ? 'روزانه (تکراری)' : '— فقط برای روزِ انتخاب‌شده'}</h3>
+        <h3>افزودن آیتم — فقط برای روزِ انتخاب‌شده</h3>
         <Field label="عنوان" help="کاری که می‌خواهی در این روز انجام بدهی">
           <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="مثلا: ۱ ساعت مطالعه بلاکچین" />
         </Field>
@@ -273,13 +272,9 @@ export default function PlannerView({ db }: { db: DBShape }) {
         <Field label="ساعت (اختیاری)" help="مثلا ۱۶:۰۰">
           <input type="time" value={newTime} onChange={e => setNewTime(e.target.value)} />
         </Field>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0' }}>
-          <input type="checkbox" id="recur" checked={newRecur} onChange={e => setNewRecur(e.target.checked)} />
-          <label htmlFor="recur" style={{ fontSize: 13 }}>تکراری (هر روز)</label>
-        </div>
         <button className="btn ac" onClick={addItem}>＋ افزودن</button>
         <p className="help" style={{ marginTop: 6 }}>
-          اگر «تکراری» نزنی، آیتم فقط به روزِ انتخاب‌شدهٔ بالا ({formatJalali(j)}) اضافه می‌شود و به روز قبل/بعد سرریز نمی‌کند. آیتم‌های تکراریِ قبلی هر روز می‌آیند.
+          آیتم فقط به روزِ انتخاب‌شدهٔ بالا ({formatJalali(j)}) اضافه می‌شود و در هیچ روزِ دیگری (نه قبل، نه بعد) نمایش داده نمی‌شود. برای روزِ دیگر، آن روز را باز کن و آیتم را دوباره اضافه کن.
         </p>
       </div>
     </>

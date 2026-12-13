@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { DBShape, StickyNote, NotebookEntry, CreditReport, DailyItem, GymData, HouseholdConfig } from './ports/storage'
 import type { SessionRecord, Account, Transaction, Loan, Goal, Asset } from './types'
 import { createStorage, EMPTY_DB, EMPTY_GYM, DEFAULT_HOUSEHOLD } from './ports/storage'
+import { todayISO } from './lib/jalali'
 
 const storage = createStorage()
 let db: DBShape = { ...EMPTY_DB }
@@ -29,6 +30,13 @@ function normGym(g: unknown): GymData {
 function isHousehold(x: unknown): x is HouseholdConfig {
   return !!x && typeof x === 'object'
 }
+// مهاجرت: آیتم‌های قدیمیِ بدونِ date بین همهٔ روزها مشترک بودند؛
+// الان هر آیتم فقط مالِ روزِ خودش است — بدونِ date ها یک‌بار به «امروز» منتقل می‌شوند.
+function normDailyItems(items: unknown): DailyItem[] {
+  const list = Array.isArray(items) ? (items as DailyItem[]) : []
+  const today = todayISO()
+  return list.map(it => (it && !it.date ? { ...it, date: today } : it))
+}
 function normHousehold(h: unknown): HouseholdConfig {
   const base: HouseholdConfig = isHousehold(h) ? h : DEFAULT_HOUSEHOLD
   return {
@@ -48,6 +56,7 @@ export async function initDB(): Promise<DBShape> {
     db = {
       ...EMPTY_DB,
       ...raw,
+      dailyTemplate: normDailyItems(raw.dailyTemplate),
       gym: normGym(raw.gym),
       gymTest: raw.gymTest ?? [],
       gymSettings: raw.gymSettings ?? {},
@@ -191,5 +200,7 @@ export function exportJSON(): string {
 
 export async function importJSON(json: string): Promise<void> {
   db = await storage.importJSON(json)
+  db = { ...db, dailyTemplate: normDailyItems(db.dailyTemplate) }
+  void storage.save(db)
   emit()
 }

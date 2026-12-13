@@ -61,8 +61,8 @@ export interface WeeklyStats {
 export function buildWeeklyStats(db: DBShape, offset: number, today: string = todayISO()): WeeklyStats {
   const week = weekInfo(offset, today)
   const allItems = (db.dailyTemplate as DailyItem[]) ?? []
-  // آیتمِ بدونِ date هرروزه است؛ آیتمِ با date فقط مخصوص همان روز
-  const itemsFor = (d: string) => allItems.filter(t => !t.date || t.date === d)
+  // هر آیتم فقط مخصوص روزِ خودش است ( آیتمِ بدونِ date — قدیمی — هیچ‌جا حساب نمی‌شود)
+  const itemsFor = (d: string) => allItems.filter(t => t.date === d)
   const records = (db.planner.records as Record<string, { done: Record<string, boolean> }>) ?? {}
   const g = db.gym
   const txs = (db.transactions as Transaction[]) ?? []
