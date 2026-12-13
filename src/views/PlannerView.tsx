@@ -31,6 +31,8 @@ export default function PlannerView({ db }: { db: DBShape }) {
   const records = (db.planner.records as Record<string, DayRecord>) ?? {}
   const dayRec = records[sel] ?? { done: {} }
   const streak = (db.planner.streak as number) ?? 0
+  // روزهای گذشته فقط-مشاهده‌اند: می‌توان دید چه کارهایی کرده‌ام، ولی دیگر قابل تغییر نیستند
+  const isPast = sel < today
 
   // هر آیتم فقط مخصوص روزِ خودش است — هیچ آیتمی بین روزها مشترک نیست
   const itemsFor = (day: string) => allItems.filter(it => it.date === day)
@@ -65,6 +67,7 @@ export default function PlannerView({ db }: { db: DBShape }) {
   }
 
   const toggle = (id: string) => {
+    if (isPast) return
     const next = { ...dayRec.done, [id]: !dayRec.done[id] }
     updateDB({ planner: { ...db.planner, records: { ...records, [sel]: { done: next } } } })
   }
@@ -127,10 +130,14 @@ export default function PlannerView({ db }: { db: DBShape }) {
           <div>
             <h3>
               {jalaliWeekdayName(j)}، {formatJalali(j)}
-              {sel !== today && <span className="pill dim">بازبینی روز قبل</span>}
+              {isPast && <span className="pill dim">فقط مشاهده — روز گذشته</span>}
               {sel === today && <span className="pill">امروز</span>}
             </h3>
-            <span className="note">تیک بزن روی کارهایی که انجام دادی — هر روز آیتم‌های خودش را دارد، جدا از روز قبل و بعد</span>
+            <span className="note">
+              {isPast
+                ? 'این روز گذشته و قفل است — می‌توانی کارهایی که انجام دادی را ببینی، ولی چیزی در آن تغییر نمی‌کند'
+                : 'تیک بزن روی کارهایی که انجام دادی — هر روز آیتم‌های خودش را دارد، جدا از روز قبل و بعد'}
+            </span>
           </div>
           <Donut pct={pct} size={96} stroke={10} label={selItems.length ? `${toFaDigits(doneCount)} از ${toFaDigits(selItems.length)} آیتم` : undefined} />
         </div>
@@ -158,22 +165,25 @@ export default function PlannerView({ db }: { db: DBShape }) {
         </div>
 
         {selItems.length === 0 && (
-          <div className="empty"><b>برای این روز آیتمی ثبت نشده</b>از فرم «افزودن آیتم» پایین اضافه کن — آیتم فقط برای همین روز ساخته می‌شود</div>
+          <div className="empty">
+            <b>برای این روز آیتمی ثبت نشده</b>
+            {isPast ? 'این روز گذشته و فقط-مشاهده است' : 'از فرم «افزودن آیتم» پایین اضافه کن — آیتم فقط برای همین روز ساخته می‌شود'}
+          </div>
         )}
-        {selItems.length > 0 && !records[sel] && sel !== today && (
-          <p className="note" style={{ marginBottom: 6 }}>برای این روز هنوز تیکي ثبت نشده — می‌تونی عقب‌تر رو پر کنی یا اصلاحش کنی.</p>
+        {selItems.length > 0 && !records[sel] && isPast && (
+          <p className="note" style={{ marginBottom: 6 }}>در این روز تیکي ثبت نشده — برای مشاهدهٔ همین است، چون روز گذشته قفل است.</p>
         )}
         {selItems.map(it => {
           const cat = CATEGORIES.find(c => c.id === it.category)
           const done = !!dayRec.done[it.id]
           return (
-            <label className="row" key={it.id} style={{ opacity: done ? 0.5 : 1, cursor: 'pointer' }}>
-              <input type="checkbox" checked={done} onChange={() => toggle(it.id)} style={{ marginTop: 4 }} />
+            <label className="row" key={it.id} style={{ opacity: done ? 0.5 : 1, cursor: isPast ? 'default' : 'pointer' }}>
+              <input type="checkbox" checked={done} disabled={isPast} onChange={() => toggle(it.id)} style={{ marginTop: 4 }} />
               <div style={{ flex: 1 }}>
                 <b style={{ textDecoration: done ? 'line-through' : 'none' }}>{it.title}</b>
                 <div className="note">{cat?.name}{it.time ? ` · ${toFaDigits(it.time)}` : ''}</div>
               </div>
-              <button className="btn bad sm" onClick={e => { e.preventDefault(); removeDailyItem(it.id) }}>✕</button>
+              {!isPast && <button className="btn bad sm" onClick={e => { e.preventDefault(); removeDailyItem(it.id) }}>✕</button>}
             </label>
           )
         })}
@@ -259,6 +269,15 @@ export default function PlannerView({ db }: { db: DBShape }) {
         </p>
       </div>
 
+      {isPast ? (
+        <div className="card">
+          <h3>🔒 روز گذشته قفل است</h3>
+          <p className="note">
+            این روز فقط برای مشاهده مانده — نه می‌توانی تیکی بزنی، نه آیتمی اضافه یا پاک کنی.
+            برای ثبت کارهای جدید، دکمهٔ «امروز» را بزن و آیتم‌ها را برای همان روز اضافه کن.
+          </p>
+        </div>
+      ) : (
       <div className="card">
         <h3>افزودن آیتم — فقط برای روزِ انتخاب‌شده</h3>
         <Field label="عنوان" help="کاری که می‌خواهی در این روز انجام بدهی">
@@ -277,6 +296,7 @@ export default function PlannerView({ db }: { db: DBShape }) {
           آیتم فقط به روزِ انتخاب‌شدهٔ بالا ({formatJalali(j)}) اضافه می‌شود و در هیچ روزِ دیگری (نه قبل، نه بعد) نمایش داده نمی‌شود. برای روزِ دیگر، آن روز را باز کن و آیتم را دوباره اضافه کن.
         </p>
       </div>
+      )}
     </>
   )
 }
