@@ -47,6 +47,7 @@ export interface DailyItem {
   time?: string
   recurring: boolean
   weekday?: number
+  date?: string // ISO — اگر پر باشد آیتم فقط مخصوص همان روز است؛ بدونِ آن هر روز تکرار می‌شود
 }
 
 export interface DBShape {

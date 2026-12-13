@@ -43,8 +43,9 @@ describe('weeklyReport', () => {
     })
     const s = buildWeeklyStats(db, 0, '2026-12-07')
     expect(s.planner.totalDone).toBe(2)
-    expect(s.planner.daysTracked).toBe(1)
-    expect(s.planner.avgPct).toBe(67)
+    expect(s.planner.daysTracked).toBe(3) // روزهای شنبه تا دوشنبه که آیتم دارند و از امروز نگذشته‌اند
+    expect(s.planner.avgPct).toBe(22) // (0 + 67 + 0) / 3
+    expect(s.days[3].plannerPct).toBeNull() // روزهای آیندهٔ هفته شمرده نمی‌شوند
     expect(s.gym.sessionCount).toBe(1)
     expect(s.gym.vol).toBe(1500)
     expect(s.gym.mealsPct).toBe(50)
@@ -53,5 +54,21 @@ describe('weeklyReport', () => {
     expect(s.finance.count).toBe(2) // t3 belongs to the previous week
     expect(s.finance.categories).toEqual([{ name: 'خوراک', amount: tomanToRial(2000000) }])
     expect(s.goals[0].pct).toBe(50)
+  })
+
+  it('per-day items count only on their own day', () => {
+    const db = dbWith({
+      planner: { records: { '2026-12-06': { done: { a: true } }, '2026-12-07': { done: {} } } },
+      dailyTemplate: [
+        { id: 'a', title: 'x', category: 'work', recurring: false, date: '2026-12-06' },
+        { id: 'b', title: 'y', category: 'gym', recurring: false, date: '2026-12-07' }
+      ]
+    })
+    const s = buildWeeklyStats(db, 0, '2026-12-07')
+    expect(s.days[0].plannerPct).toBeNull() // 12-05 آیتمی ندارد
+    expect(s.days[1].plannerPct).toBe(100) // 12-06: یک آیتم، تیک‌خورده
+    expect(s.days[2].plannerPct).toBe(0) // 12-07: آیتم دارد، تیک ندارد
+    expect(s.planner.totalDone).toBe(1)
+    expect(s.planner.totalCount).toBe(2)
   })
 })

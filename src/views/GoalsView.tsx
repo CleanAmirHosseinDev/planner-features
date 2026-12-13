@@ -6,6 +6,11 @@ import { todayISO, dateToJalali, formatJalali, toFaDigits } from '../lib/jalali'
 import { goalProgress, type GoalState } from '../lib/goalPlanner'
 import { updateDB, updateGoal } from '../store'
 import { Field } from '../components/Field'
+import { Donut } from '../components/Donut'
+
+const STATE_COLOR: Record<GoalState, string> = {
+  done: 'var(--ok)', ontrack: 'var(--ac)', behind: 'var(--warn)', overdue: 'var(--bad)'
+}
 
 const STATE_META: Record<GoalState, { text: string; pill: string; help: string }> = {
   done: { text: 'رسیدیم ✓', pill: 'pill', help: 'آفرین — به هدف رسیدی.' },
@@ -58,6 +63,15 @@ export default function GoalsView({ db }: { db: DBShape }) {
         <div><b className={totalPct >= 100 ? 'pos' : ''}>{toFaDigits(totalPct)}٪</b><span>پیشرفت کلی</span></div>
       </div>
 
+      {goals.length > 0 && (
+        <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+          <Donut pct={totalPct} size={96} stroke={10} color={totalPct >= 100 ? 'var(--ok)' : 'var(--ac)'} label="پیشرفت کلی" />
+          <p className="note" style={{ flex: 1, minWidth: 200 }}>
+            درصد پیشرفت کلی = مجموع پس‌انداز ÷ مجموع هدفِ همهٔ هدف‌ها. دونات هر هدف جداگانه پایین‌تر نشان داده می‌شود.
+          </p>
+        </div>
+      )}
+
       <div className="card">
         <h3>افزودن هدف</h3>
         <Field label="عنوان" help="مثلا: خرید خودرو، صندوق اضطراری">
@@ -93,12 +107,14 @@ export default function GoalsView({ db }: { db: DBShape }) {
               </h3>
               <button className="btn bad sm" onClick={() => removeGoal(g.id)}>✕</button>
             </div>
-            <div className="bar"><i style={{ width: p.pct + '%' }} /></div>
-            <div className="k" style={{ margin: '8px 0' }}>
-              <div><b className={p.state === 'ontrack' || p.state === 'done' ? 'pos' : p.state === 'behind' ? 'warn' : 'neg'}>{toFaDigits(p.pct)}٪</b><span>رسیده به هدف (زمان: {toFaDigits(p.timePct)}٪ گذشته)</span></div>
-              <div><b>{fmtRial(g.savedSoFar, unit)}</b><span>پس‌انداز شده</span></div>
-              <div><b>{fmtRial(g.targetAmount, unit)}</b><span>هدف</span></div>
-              <div><b className={p.remaining > 0 ? 'warn' : 'pos'}>{fmtRial(p.remaining, unit)}</b><span>باقی‌مانده</span></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '10px 0', flexWrap: 'wrap' }}>
+              <Donut pct={p.pct} size={88} stroke={9.5} color={STATE_COLOR[p.state]} label="پیشرفت" />
+              <div className="k" style={{ margin: 0, flex: 1, minWidth: 230 }}>
+                <div><b className={p.state === 'ontrack' || p.state === 'done' ? 'pos' : p.state === 'behind' ? 'warn' : 'neg'}>{toFaDigits(p.pct)}٪</b><span>رسیده به هدف (زمان: {toFaDigits(p.timePct)}٪ گذشته)</span></div>
+                <div><b>{fmtRial(g.savedSoFar, unit)}</b><span>پس‌انداز شده</span></div>
+                <div><b>{fmtRial(g.targetAmount, unit)}</b><span>هدف</span></div>
+                <div><b className={p.remaining > 0 ? 'warn' : 'pos'}>{fmtRial(p.remaining, unit)}</b><span>باقی‌مانده</span></div>
+              </div>
             </div>
             <p className="note">مهلت: {formatJalali(dateToJalali(g.deadline))}</p>
             <div className="filterbar" style={{ marginTop: 8, marginBottom: 0 }}>

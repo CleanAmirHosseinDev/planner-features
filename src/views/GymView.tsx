@@ -4,6 +4,7 @@ import type { GymExercise, SessionRecord, Measurement, Recovery, GymTest } from 
 import { toFaDigits, todayISO, dateToJalali, formatJalali, jalaliWeekdayName, jalaliToISO, addDaysISO, isoWeekday } from '../lib/jalali'
 import { updateDB, updateGym, patchSession } from '../store'
 import { Field } from '../components/Field'
+import { Donut } from '../components/Donut'
 import {
   SESSIONS, GYM_DAYS, MINI, MEALS_GYM, MEALS_REST,
   SUPPLEMENTS, INJECTIONS, buildSession, recomputeSession,
@@ -183,6 +184,7 @@ function SessionTab({ db, sel }: { db: DBShape; sel: string }) {
                     </div>
                     <div className="note">🎯 هدف: {e.target} · {e.type === 'compound' ? 'Compound (چندمفصلی)' : 'Isolation (تکمفصلی)'}</div>
                     <div className="note">{e.desc}</div>
+                    {e.alt && <div className="help">🔄 جایگزین: {e.alt}</div>}
                     {e.superset && <div className="help">⚡ سوپرست: {e.superset}</div>}
                   </div>
                 ))}
@@ -213,8 +215,21 @@ function SessionEditor({ rec, template, onRow, onWt, onMeal, onWater, onMini, on
   const food = rec.food ?? { meals: {} }
   const mealsDone = meals.filter((_, i) => food.meals[i]).length
   const mealsPct = meals.length ? Math.round(mealsDone / meals.length * 100) : 0
+  const totalRows = rec.ex.reduce((s, e) => s + e.rows.length, 0)
+  const doneRows = rec.ex.reduce((s, e) => s + e.rows.filter(r => r.w > 0 && r.r > 0).length, 0)
+  const setPct = totalRows ? Math.round(doneRows / totalRows * 100) : null
   return (
     <>
+      <div className="card" style={{ display: 'flex', gap: 20, alignItems: 'center', justifyContent: 'space-around', flexWrap: 'wrap' }}>
+        <div style={{ textAlign: 'center' }}>
+          <Donut pct={mealsPct} size={90} stroke={10} color="var(--orange)" label="رعایت وعده‌ها" />
+        </div>
+        {setPct != null && (
+          <div style={{ textAlign: 'center' }}>
+            <Donut pct={setPct} size={90} stroke={10} color="var(--ac)" label="تکمیل ست‌ها" />
+          </div>
+        )}
+      </div>
       <div className="k">
         <div><b>{toFaDigits(rec.t0 ?? '—')}→{toFaDigits(rec.t1 ?? '—')}</b><span>وزن ورودی/خروجی kg</span></div>
         <div><b>{toFaDigits(mealsPct)}٪</b><span>رعایت وعده‌ها</span></div>
@@ -286,6 +301,7 @@ function ExerciseCard({ e, info, onRow }: { e: GymExercise; info?: SessionTempla
         <>
           <div className="note" style={{ marginTop: 4 }}>🎯 هدف: {info.target}</div>
           <div className="note">{info.desc}</div>
+          {info.alt && <div className="help">🔄 جایگزین: {info.alt}</div>}
           {info.superset && <div className="help">⚡ سوپرست: {info.superset}</div>}
         </>
       )}
@@ -475,6 +491,9 @@ function FoodTab({ db, sel }: { db: DBShape; sel: string }) {
           <div><b>{toFaDigits(n.fat)} g</b><span>چربی</span></div>
           <div><b>{toFaDigits(n.carb)} g</b><span>کربوهیدرات</span></div>
           <div><b>{toFaDigits(pct)}٪</b><span>رعایت وعده‌های این روز</span></div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
+          <Donut pct={rec ? pct : null} size={86} stroke={9.5} color="var(--orange)" label="رعایت وعده‌های این روز" />
         </div>
         <p className="help">تخمین بر پایهٔ فرمول Mifflin-St Jeor + ضریب فعالیت. با روند وزن و قدرت اصلاحش کن.</p>
       </div>
@@ -843,7 +862,22 @@ function AggCard({ db }: { db: DBShape }) {
         <div><b>{sum.mealsPct != null ? toFaDigits(sum.mealsPct) + '٪' : '—'}</b><span>میانگین رعایت وعده</span></div>
         <div><b>{sum.rec != null ? toFaDigits(sum.rec) + '٪' : '—'}</b><span>میانگین آمادگی</span></div>
       </div>
-      <p className="note">حجم تمرینی — هر {gran === 'daily' ? 'روز' : gran === 'weekly' ? 'هفته' : 'ماه'}</p>
+      <p className="note" style={{ marginTop: 4 }}>دونات {granName} — درصد رعایت وعده‌ها در هر {gran === 'daily' ? 'روز' : gran === 'weekly' ? 'هفته' : 'ماه'}</p>
+      <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 6 }}>
+        {pts.map(p => (
+          <div key={p.key} style={{ textAlign: 'center', minWidth: 76, flexShrink: 0 }}>
+            <Donut
+              pct={p.mealsPct}
+              size={58}
+              stroke={7}
+              centerFont={12}
+              color={gran === 'daily' ? 'var(--orange)' : gran === 'weekly' ? 'var(--ac)' : 'var(--purple)'}
+            />
+            <div className="note" style={{ fontSize: 10.5, marginTop: 3 }}>{p.label}</div>
+          </div>
+        ))}
+      </div>
+      <p className="note" style={{ marginTop: 8 }}>حجم تمرینی — هر {gran === 'daily' ? 'روز' : gran === 'weekly' ? 'هفته' : 'ماه'}</p>
       <LineChart pts={volPts} color="var(--ac)" />
       <p className="note" style={{ marginTop: 8 }}>میانگین رعایت وعده‌ها (٪)</p>
       <LineChart pts={mealsPts} color="var(--orange)" unit="٪" />

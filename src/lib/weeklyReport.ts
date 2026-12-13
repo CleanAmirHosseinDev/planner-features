@@ -1,4 +1,5 @@
 import type { DBShape } from '../ports/storage'
+import type { DailyItem } from '../ports/storage'
 import type { Goal, Transaction } from '../types'
 import {
   addDaysISO, dateToJalali, toFaDigits, isoWeekday, todayISO,
@@ -59,7 +60,9 @@ export interface WeeklyStats {
 
 export function buildWeeklyStats(db: DBShape, offset: number, today: string = todayISO()): WeeklyStats {
   const week = weekInfo(offset, today)
-  const template = (db.dailyTemplate as { id: string }[]) ?? []
+  const allItems = (db.dailyTemplate as DailyItem[]) ?? []
+  // آیتمِ بدونِ date هرروزه است؛ آیتمِ با date فقط مخصوص همان روز
+  const itemsFor = (d: string) => allItems.filter(t => !t.date || t.date === d)
   const records = (db.planner.records as Record<string, { done: Record<string, boolean> }>) ?? {}
   const g = db.gym
   const txs = (db.transactions as Transaction[]) ?? []
@@ -68,9 +71,10 @@ export function buildWeeklyStats(db: DBShape, offset: number, today: string = to
   const days: DayStat[] = []
   for (let i = 0; i < 7; i++) {
     const d = addDaysISO(week.startISO, i)
+    const items = itemsFor(d)
     const rec = records[d]
-    const doneCount = rec ? template.filter(t => rec.done[t.id]).length : 0
-    const plannerPct = rec ? (template.length ? Math.round(doneCount / template.length * 100) : 0) : null
+    const doneCount = rec ? items.filter(t => rec.done[t.id]).length : 0
+    const plannerPct = items.length && d <= today ? (rec ? Math.round(doneCount / items.length * 100) : 0) : null
     const sess = g.sessions[d]
     const sessionDone = !!sess && (sess.vol ?? 0) > 0
     const wd = isoWeekday(d)
@@ -82,7 +86,7 @@ export function buildWeeklyStats(db: DBShape, offset: number, today: string = to
       isGymDay: GYM_DAYS.includes(wd),
       plannerPct,
       doneCount,
-      itemCount: template.length,
+      itemCount: items.length,
       sessionDone,
       sessionPlanned: GYM_DAYS.includes(wd),
       vol: sess?.vol ?? 0,

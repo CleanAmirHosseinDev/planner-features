@@ -26,10 +26,10 @@ Hormone Analysis PSA 0.37 < 4.0 ng/mL Hormone Analysis TSH 1.6 0.4-4.5 mIU/L Hor
 function labText(): string { return LAB }
 
 describe('gymEngine weekly split (new 4-day program)', () => {
-  it('gym days are Sat/Sun/Mon/Wed with templates, rest days have none', () => {
-    expect(GYM_DAYS).toEqual([6, 0, 1, 3])
+  it('gym days are Sat/Sun/Tue/Wed with templates, rest days have none', () => {
+    expect(GYM_DAYS).toEqual([6, 0, 2, 3])
     for (const wd of GYM_DAYS) expect(SESSIONS[wd]).toBeDefined()
-    expect(SESSIONS[2]).toBeUndefined() // سه‌شنبه استراحت
+    expect(SESSIONS[1]).toBeUndefined() // دوشنبه استراحت
     expect(SESSIONS[4]).toBeUndefined() // پنجشنبه استراحت
     expect(SESSIONS[5]).toBeUndefined() // جمعه استراحت
   })
@@ -58,7 +58,7 @@ describe('gymEngine weekly split (new 4-day program)', () => {
     const gymDay = buildSession('2026-12-05', 6) // شنبه
     expect(gymDay.ex.length).toBeGreaterThan(5)
     expect(gymDay.dur).toBeGreaterThan(0)
-    const restDay = buildSession('2026-12-08', 2) // سه‌شنبه
+    const restDay = buildSession('2026-12-07', 1) // دوشنبه
     expect(restDay.ex).toHaveLength(0)
     expect(restDay.vol).toBe(0)
   })
