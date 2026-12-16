@@ -44,6 +44,7 @@ export interface SessionExerciseInfo {
   desc: string     // توضیح علمی: چیست، به کجا فشار می‌آورد، چرا
   alt: string      // با چه چیزی جایگزین می‌شود
   superset?: string // پیشنهاد سوپرست
+  group?: string   // برچسب گروه سوپرست/تریپ‌ست: «سوپرست A»، «تریپ‌ست D» و...
 }
 
 export interface SessionTemplate {
@@ -274,6 +275,402 @@ export const SESSIONS: Record<number, SessionTemplate> = {
     ]
   }
 }
+// ==================== برنامهٔ دوم: سوپرست حرفه‌ای (عضلهٔ بزرگ + عضلهٔ کوچک) ====================
+// منطق: در هر سوپرست اول عضلهٔ بزرگ و بعد عضلهٔ کوچک تمرین می‌شود؛ بین دو حرکت استراحت نیست
+// و بعد از هر جفت ۷۵ تا ۱۵۰ ثانیه استراحت می‌کنی. حرکات سنگین اصلی مستقل می‌مانند.
+export const SUPERSET_SESSIONS: Record<number, SessionTemplate> = {
+  6: {
+    name: 'شنبه — Upper A | سوپرست بالاتنه',
+    parts: 'سینه + پشت + سرشانه (سه‌سرشانه) + جلو بازو + پشت‌بازو + کول',
+    focus: 'هر جفت سوپرست = عضلهٔ بزرگ + عضلهٔ کوچک غیررقیب؛ تریپ‌ست سرشانه برای هر سه سر شانه. زمان تمرین کوتاه‌تر، پمپاژ بالاتر، قدرت حرکات اصلی حفظ می‌شود.',
+    ex: [
+      { name: 'پرس سینه هالتر', en: 'Barbell Bench Press', type: 'compound', typeText: 'سوپرست A · Compound', sets: 3, range: [6, 8], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'chest', section: 'main', group: 'سوپرست A',
+        target: 'عضلهٔ سینه بزرگ (Pectoralis Major) — الیاف جناغی با مشارکت سرشانه جلویی و پشت‌بازو.',
+        desc: 'حرکت اصلی روز برای قدرت و حجم سینه. کتف‌ها را عقب و پایین تثبیت کن، پاها محکم، آرنج‌ها حدود ۴۵ تا ۶۰ درجه. میله را با کنترل به میانی/پایینی سینه پایین بیاور.',
+        alt: 'پرس سینه دمبل یا دستگاه.',
+        superset: 'جفت با جلو بازو EZ — سینه (بزرگ) + جلو بازو (کوچک)؛ جفت غیررقیب تا قدرت پرس حفظ شود.' },
+      { name: 'جلو بازو EZ', en: 'EZ Bar Curl', type: 'iso', typeText: 'سوپرست A · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'arms', section: 'main', group: 'سوپرست A',
+        target: 'بایسپس براکی و براکیالیس؛ قطر بازو.',
+        desc: 'آرنج کنار تنه ثابت، مچ طبیعی، بدون تاب‌دادن بدن. بخش منفی را ۲ تا ۳ ثانیه کنترل‌شده پایین بیاور.',
+        alt: 'جلو بازو دمبل یا لاری.',
+        superset: 'جفت با پرس سینه هالتر — بعد از جفت ۱۲۰ ثانیه استراحت کن.' },
+      { name: 'زیربغل دستگاه تکیه‌دار', en: 'Chest Supported Row', type: 'compound', typeText: 'سوپرست B · Compound', sets: 3, range: [8, 10], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'lats', section: 'main', group: 'سوپرست B',
+        target: 'پشت میانی، رومبوئید، تراپس میانی و لات؛ ضخامت پشت.',
+        desc: 'سینه روی تکیه‌گاه ثابت، آرنج‌ها را به عقب بکش و در انتها کتف‌ها را جمع کن. از پرتاب وزنه و بالاانداختن شانه‌ها پرهیز کن.',
+        alt: 'زیربغل هالتر خم، تی‌بار یا قایقی سیم‌کش.',
+        superset: 'جفت با پشت‌بازو سیم‌کش طنابی — پشت (بزرگ) + پشت‌بازو (کوچک).' },
+      { name: 'پشت‌بازو سیم‌کش طنابی', en: 'Rope Triceps Pushdown', type: 'iso', typeText: 'سوپرست B · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'arms', section: 'main', group: 'سوپرست B',
+        target: 'سه‌سر بازویی با تأکید بر سر خارجی و میانی.',
+        desc: 'آرنج‌ها کنار بدن ثابت، طناب را به پایین فشار بده و در انتها دو سر طناب را کمی از هم باز کن. شانه را وارد حرکت نکن.',
+        alt: 'پشت‌بازو میله صاف سیم‌کش.',
+        superset: 'جفت با زیربغل دستگاه تکیه‌دار.' },
+      { name: 'پرس بالا سینه دمبل', en: 'Incline Dumbbell Press', type: 'compound', typeText: 'سوپرست C · Compound', sets: 3, range: [8, 12], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'chest', section: 'main', group: 'سوپرست C',
+        target: 'بخش ترقوه‌ای سینه بزرگ (بالاسینه)، سرشانه جلویی و پشت‌بازو.',
+        desc: 'زاویه نیمکت ۱۵ تا ۳۰ درجه (حداکثر ۴۵). دمبل‌ها را با کنترل پایین بیاور و از کشش عمیقِ بدون درد استفاده کن.',
+        alt: 'پرس بالا سینه هالتر یا دستگاه.',
+        superset: 'جفت آنتاگونیست با لت سیم‌کش — سینه (فشار) + لات (کشش)؛ بهترین جفت برای عملکرد و پمپاژ.' },
+      { name: 'لت سیم‌کش دست متوسط', en: 'Lat Pulldown', type: 'compound', typeText: 'سوپرست C · Compound', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'lats', section: 'main', group: 'سوپرست C',
+        target: 'لاتیسیموس دورسی و ترس ماژور؛ پهنای پشت.',
+        desc: 'سینه بالا، تنه تقریباً ثابت، آرنج‌ها به سمت پایین و کنار بدن. دسته را تا بالای سینه پایین بیاور؛ پشت گردن نکش.',
+        alt: 'بارفیکس یا لت دست جمع.',
+        superset: 'جفت با پرس بالا سینه دمبل.' },
+      { name: 'پرس سرشانه دمبل', en: 'Seated Dumbbell Shoulder Press', type: 'compound', typeText: 'تریپ‌ست D · Compound', sets: 2, range: [8, 10], restText: 'بدون استراحت بین سه حرکت؛ ۹۰–۱۲۰ ثانیه بعد از تریپ‌ست', restSec: 90, muscle: 'shoulders', section: 'main', group: 'تریپ‌ست D',
+        target: 'دلتوئید جلویی و میانی با مشارکت پشت‌بازو.',
+        desc: 'پشت به تکیه‌گاه، شکم منقبض، دمبل‌ها در مسیر طبیعی و بدون قوس بیش‌ازحد کمر بالا بروند.',
+        alt: 'پرس سرشانه دستگاه یا هالتر.',
+        superset: 'عضو اول تریپ‌ست D — سرشانه.' },
+      { name: 'نشر جانب دمبل', en: 'Dumbbell Lateral Raise', type: 'iso', typeText: 'تریپ‌ست D · Isolation', sets: 3, range: [12, 15], restText: 'بدون استراحت بین سه حرکت؛ ۹۰–۱۲۰ ثانیه بعد از تریپ‌ست', restSec: 90, muscle: 'shoulders', section: 'main', group: 'تریپ‌ست D',
+        target: 'دلتوئید میانی؛ پهنای شانه.',
+        desc: 'آرنج کمی خم، مچ طبیعی، دست‌ها را تا حدود ارتفاع شانه بالا بیاور. تاب‌دادن تنه ممنوع.',
+        alt: 'نشر جانب سیم‌کش.',
+        superset: 'عضو دوم تریپ‌ست D — سرشانه میانی.' },
+      { name: 'فیس پول سیم‌کش', en: 'Face Pull', type: 'iso', typeText: 'تریپ‌ست D · Isolation', sets: 3, range: [12, 15], restText: 'بدون استراحت بین سه حرکت؛ ۹۰–۱۲۰ ثانیه بعد از تریپ‌ست', restSec: 90, muscle: 'rear', section: 'main', group: 'تریپ‌ست D',
+        target: 'پشت‌شانه، تراپس میانی/پایینی و چرخاننده‌های خارجی شانه؛ سلامت شانه.',
+        desc: 'طناب را به سمت صورت بکش، آرنج‌ها باز و در انتها چرخش خارجی کنترل‌شده. قوس کمر و بالاانداختن شانه ممنوع.',
+        alt: 'نشر خم سیم‌کش یا دمبل.',
+        superset: 'عضو سوم تریپ‌ست D — پشت‌شانه؛ تریپ‌ست سه‌سر شانه را کامل می‌کند.' },
+      { name: 'شراگ دمبل', en: 'Dumbbell Shrug', type: 'iso', typeText: 'Isolation', sets: 2, range: [12, 15], restText: '۷۵ ثانیه', restSec: 75, muscle: 'traps', section: 'main',
+        target: 'تراپس بالایی؛ کول و نمای گردن/شانه.',
+        desc: 'دمبل‌ها کنار بدن، شانه‌ها را مستقیم بالا ببر، یک ثانیه مکث و کنترل‌شده پایین بیاور. شانه‌ها نچرخند.',
+        alt: 'شراگ هالتر یا دستگاه.',
+        superset: 'ندارد؛ پایان‌بندی کول روز مستقل اجرا شود.' }
+    ]
+  },
+  0: {
+    name: 'یکشنبه — Lower A | سوپرست پایین‌تنه',
+    parts: 'چهارسر + همسترینگ + باسن + ساق + شکم + جلوی ساق + داخل ران',
+    focus: 'اسکوات سنگین مستقل می‌ماند؛ بقیهٔ روز با جفت‌های چهارسر/همسترینگ و ساق/شکم اجرا می‌شود تا پایین‌تنه کامل بدون زمان اضافه پوشش داده شود.',
+    ex: [
+      { name: 'اسکوات هالتر', en: 'Barbell Back Squat', type: 'compound', typeText: 'Compound', sets: 3, range: [6, 8], restText: '۱۵۰–۱۸۰ ثانیه', restSec: 150, muscle: 'legs', section: 'main',
+        target: 'چهارسر ران، گلوتئوس ماکسیموس و عضلات تثبیت‌کنندهٔ مرکزی.',
+        desc: 'حرکت اصلی و سنگین روز — مستقل و بدون سوپرست. پاها به عرض مناسب، زانو هم‌راستا با پنجه، ستون فقرات خنثی؛ تا عمقی که کنترل لگن حفظ شود.',
+        alt: 'هاک اسکات یا گابلت اسکات.',
+        superset: 'ندارد؛ حرکات اصلی سنگین همیشه مستقل اجرا می‌شوند.' },
+      { name: 'پرس پا', en: 'Leg Press', type: 'compound', typeText: 'سوپرست A · Compound', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۹۰–۱۲۰ ثانیه بعد از جفت', restSec: 90, muscle: 'quads', section: 'main', group: 'سوپرست A',
+        target: 'چهارسر ران با مشارکت باسن و نزدیک‌کننده‌های ران.',
+        desc: 'پاها به عرض شانه، زانو هم‌راستا با پنجه. پایین‌رفتن کنترل‌شده بدون جداشدن لگن از پشتی؛ در بالا زانو را قفل نکن.',
+        alt: 'جلو اسکات یا هاک اسکات.',
+        superset: 'جفت با پشت پا نشسته — چهارسر (بزرگ) + همسترینگ.' },
+      { name: 'پشت پا نشسته', en: 'Seated Leg Curl', type: 'iso', typeText: 'سوپرست A · Isolation', sets: 3, range: [10, 15], restText: 'بدون استراحت بین دو حرکت؛ ۹۰–۱۲۰ ثانیه بعد از جفت', restSec: 90, muscle: 'hamstrings', section: 'main', group: 'سوپرست A',
+        target: 'همسترینگ با تأکید بر طول عضلانی کشیده.',
+        desc: 'لگن به پشتی بچسبد، ساق را جمع کن و در انتها مکث کوتاه؛ فاز منفی کنترل‌شده.',
+        alt: 'پشت پا خوابیده.',
+        superset: 'جفت با پرس پا.' },
+      { name: 'ددلیفت رومانیایی', en: 'Romanian Deadlift', type: 'compound', typeText: 'سوپرست B · Compound', sets: 3, range: [8, 10], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'hamstrings', section: 'main', group: 'سوپرست B',
+        target: 'همسترینگ، گلوتئوس ماکسیموس و تثبیت‌کننده‌های ستون فقرات.',
+        desc: 'هیپ‌هینج: لگن به عقب، زانو کمی خم، هالتر نزدیک پا و ستون فقرات خنثی؛ تا جایی که کشش همسترینگ حفظ شود و کمر گرد نشود.',
+        alt: 'ددلیفت رومانیایی دمبل.',
+        superset: 'جفت با ساق ایستاده — زنجیره پشتی (بزرگ) + ساق (کوچک)؛ ساق در رومانیایی خسته نمی‌شود.' },
+      { name: 'ساق پا ایستاده', en: 'Standing Calf Raise', type: 'iso', typeText: 'سوپرست B · Isolation', sets: 3, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'calves', section: 'main', group: 'سوپرست B',
+        target: 'گاستروکنمیوس؛ بخش سطحی و حجیم ساق.',
+        desc: 'زانو تقریباً صاف، پاشنه تا کشش مناسب پایین و در بالا انقباض کامل. حرکت فنری و نیمه‌کاره ممنوع.',
+        alt: 'ساق ایستاده دستگاه.',
+        superset: 'جفت با ددلیفت رومانیایی.' },
+      { name: 'کرانچ سیم‌کش', en: 'Cable Crunch', type: 'iso', typeText: 'سوپرست C · Isolation', sets: 3, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'abs', section: 'main', group: 'سوپرست C',
+        target: 'رکتوس ابدومینیس.',
+        desc: 'دنده‌ها را به سمت لگن نزدیک کن و حرکت با خم‌شدن کنترل‌شدهٔ تنه انجام شود؛ صرفاً با دست طناب را پایین نکش.',
+        alt: 'کرانچ دستگاه یا شیب‌دار.',
+        superset: 'جفت با تیبیالیس ریز — دو عضلهٔ کوچک، جفت صرفه‌جوی در زمان.' },
+      { name: 'تیبیالیس رِیز', en: 'Tibialis Raise', type: 'iso', typeText: 'سوپرست C · Isolation', sets: 3, range: [15, 20], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'tibialis', section: 'main', group: 'سوپرست C',
+        target: 'تیبیالیس قدامی؛ تعادل مچ و سلامت ساق.',
+        desc: 'پاشنه ثابت، پنجه‌ها را به سمت ساق بالا بکش و آهسته پایین بیاور.',
+        alt: 'تیبیالیس دستگاه یا تکیه به دیوار.',
+        superset: 'جفت با کرانچ سیم‌کش.' },
+      { name: 'دستگاه داخل ران', en: 'Hip Adduction Machine', type: 'iso', typeText: 'Isolation', sets: 2, range: [12, 15], restText: '۶۰–۷۵ ثانیه', restSec: 60, muscle: 'inner', section: 'main',
+        target: 'عضلات نزدیک‌کنندهٔ ران (Hip Adductors).',
+        desc: 'پاها را با کنترل به هم برسان، مکث کوتاه و اجازه نده وزنه با ضربه حرکت کند.',
+        alt: 'اداکشن سیم‌کش.',
+        superset: 'ندارد؛ پایان‌بندی روز.' }
+    ]
+  },
+  2: {
+    name: 'سه‌شنبه — Upper B | سوپرست بالاتنه B',
+    parts: 'پشت + بالاسینه + سینه + پشت‌شانه + سرشانه میانی + بازو + ساعد + گردن',
+    focus: 'زاویه‌های متفاوت نسبت به شنبه: تأکید بر کشش عمودی و ضخامت پشت؛ پنج سوپرست پشت‌سرهم به‌همراه تمرین گردن در پایان.',
+    ex: [
+      { name: 'بارفیکس', en: 'Pull-Up', type: 'compound', typeText: 'سوپرست A · Compound', sets: 3, range: [6, 10], restText: 'بدون استراحت بین دو حرکت؛ ۱۵۰ ثانیه بعد از جفت', restSec: 150, muscle: 'lats', section: 'main', group: 'سوپرست A',
+        target: 'لاتیسیموس دورسی، ترس ماژور و جلو بازو؛ پهنای پشت.',
+        desc: 'از حالت آویزان کنترل‌شده شروع کن، کتف‌ها درست حرکت کنند و آرنج‌ها به سمت پایین هدایت شوند. تاب‌دادن بدن ممنوع.',
+        alt: 'لت سیم‌کش دست باز.',
+        superset: 'جفت آنتاگونیست با پرس بالا سینه هالتر — هر دو سنگین؛ بعد از جفت ۱۵۰ ثانیه استراحت.' },
+      { name: 'پرس بالا سینه هالتر', en: 'Incline Barbell Bench Press', type: 'compound', typeText: 'سوپرست A · Compound', sets: 3, range: [6, 10], restText: 'بدون استراحت بین دو حرکت؛ ۱۵۰ ثانیه بعد از جفت', restSec: 150, muscle: 'chest', section: 'main', group: 'سوپرست A',
+        target: 'بخش ترقوه‌ای سینه بزرگ (بالاسینه) با مشارکت سرشانه جلویی.',
+        desc: 'نیمکت ۱۵ تا ۳۰ درجه، کتف تثبیت‌شده و میله با کنترل به قسمت بالایی سینه.',
+        alt: 'پرس بالا سینه دمبل یا دستگاه.',
+        superset: 'جفت با بارفیکس.' },
+      { name: 'قایقی سیم‌کش', en: 'Seated Cable Row', type: 'compound', typeText: 'سوپرست B · Compound', sets: 3, range: [8, 12], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'lats', section: 'main', group: 'سوپرست B',
+        target: 'رومبوئید، تراپس میانی/پایینی و لات؛ ضخامت پشت.',
+        desc: 'تنه ثابت، سینه بالا، آرنج‌ها به عقب و در انتها جمع‌شدن کنترل‌شدهٔ کتف‌ها. جلو/عقب بردن بیش‌ازحد تنه ممنوع.',
+        alt: 'تی‌بار یا زیربغل دمبل تک‌دست.',
+        superset: 'جفت با پشت‌بازو بالای سر — پشت (بزرگ) + پشت‌بازو (کوچک).' },
+      { name: 'پشت‌بازو بالای سر سیم‌کش', en: 'Overhead Cable Triceps Extension', type: 'iso', typeText: 'سوپرست B · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'arms', section: 'main', group: 'سوپرست B',
+        target: 'سر بلند پشت‌بازو (Long Head) در وضعیت کشیده.',
+        desc: 'بازوها کنار سر ثابت، آرنج خم و وزنه را در دامنهٔ کنترل‌شده باز کن.',
+        alt: 'پشت‌بازو دمبل بالای سر.',
+        superset: 'جفت با قایقی سیم‌کش.' },
+      { name: 'پرس سینه دستگاه', en: 'Machine Chest Press', type: 'compound', typeText: 'سوپرست C · Compound', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۹۰ ثانیه بعد از جفت', restSec: 90, muscle: 'chest', section: 'main', group: 'سوپرست C',
+        target: 'سینه بزرگ، به‌خصوص الیاف جناغی.',
+        desc: 'صندلی طوری تنظیم شود که دسته‌ها در محدودهٔ میانی سینه باشند. دامنهٔ کامل و بدون درد.',
+        alt: 'پرس سینه دمبل.',
+        superset: 'جفت با جلو بازو دمبل میز شیب‌دار — سینه (بزرگ) + جلو بازو (کوچک).' },
+      { name: 'جلو بازو دمبل میز شیب‌دار', en: 'Incline Dumbbell Curl', type: 'iso', typeText: 'سوپرست C · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۹۰ ثانیه بعد از جفت', restSec: 90, muscle: 'arms', section: 'main', group: 'سوپرست C',
+        target: 'بایسپس براکی با تأکید بر سر بلند در وضعیت کشیده.',
+        desc: 'بازوها کمی پشت تنه؛ آرنج ثابت و دمبل بدون تاب بالا. کشش کنترل‌شده در پایین دامنه.',
+        alt: 'جلو بازو EZ یا لاری.',
+        superset: 'جفت با پرس سینه دستگاه.' },
+      { name: 'نشر خم دستگاه', en: 'Reverse Pec Deck', type: 'iso', typeText: 'سوپرست D · Isolation', sets: 3, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'rear', section: 'main', group: 'سوپرست D',
+        target: 'دلتوئید پشتی و عضلات پشت فوقانی.',
+        desc: 'سینه به پشتی تکیه، دست‌ها به طرفین باز شوند؛ شانه بالا نرود و وزنه پرتاب نشود.',
+        alt: 'نشر خم دمبل یا سیم‌کش.',
+        superset: 'جفت با نشر جانب سیم‌کش — پشت‌شانه + سرشانه میانی.' },
+      { name: 'نشر جانب سیم‌کش', en: 'Cable Lateral Raise', type: 'iso', typeText: 'سوپرست D · Isolation', sets: 3, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'shoulders', section: 'main', group: 'سوپرست D',
+        target: 'دلتوئید میانی؛ پهنای شانه.',
+        desc: 'کابل در تمام دامنه تنش دارد؛ حرکت کنترل‌شده، شانه بالا و تاب‌دادن تنه ممنوع.',
+        alt: 'نشر جانب دمبل.',
+        superset: 'جفت با نشر خم دستگاه.' },
+      { name: 'جلو بازو معکوس EZ', en: 'Reverse EZ Curl', type: 'iso', typeText: 'سوپرست E · Isolation', sets: 2, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۶۰ ثانیه بعد از جفت', restSec: 60, muscle: 'forearms', section: 'main', group: 'سوپرست E',
+        target: 'براکیورادیالیس و اکستنسورهای ساعد.',
+        desc: 'کف دست رو به پایین، مچ ثابت و آرنج کنار تنه؛ وزنهٔ سبک و کنترل‌شده.',
+        alt: 'جلو بازو معکوس دمبل.',
+        superset: 'جفت با مچ‌کرل — خم‌کننده و بازکنندهٔ ساعد.' },
+      { name: 'مچ‌کرل', en: 'Wrist Curl', type: 'iso', typeText: 'سوپرست E · Isolation', sets: 2, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۶۰ ثانیه بعد از جفت', restSec: 60, muscle: 'forearms', section: 'main', group: 'سوپرست E',
+        target: 'فلکسورهای ساعد.',
+        desc: 'ساعد روی نیمکت ثابت، کف دست رو به بالا و حرکت فقط از مچ؛ دامنهٔ کامل.',
+        alt: 'مچ‌کرل دمبل.',
+        superset: 'جفت با جلو بازو معکوس EZ.' },
+      { name: 'تمرین گردن با کش سبک', en: 'Neck Flexion / Extension', type: 'iso', typeText: 'Isolation', sets: 2, range: [15, 20], setsNote: 'در هر جهت', restText: '۶۰–۹۰ ثانیه', restSec: 60, muscle: 'neck', section: 'main',
+        target: 'عضلات خم‌کننده و بازکنندهٔ گردن.',
+        desc: 'مقاومت بسیار سبک، دامنهٔ کوتاه و کنترل‌شده. حرکت انفجاری و وزنهٔ سنگین روی سر ممنوع.',
+        alt: 'ایزومتریک گردن با مقاومت دست.',
+        superset: 'ندارد؛ پایان‌بندی روز.' }
+    ]
+  },
+  3: {
+    name: 'چهارشنبه — Lower B | سوپرست پایین‌تنه B',
+    parts: 'باسن + زنجیرهٔ پشتی + چهارسر + همسترینگ + ساق + فیله + شکم',
+    focus: 'ددلیفت تراپ‌بار سنگین مستقل است؛ بقیهٔ روز چهار سوپرست: چهارسر/همسترینگ، باسن/مرکزی، لانج/ساق و شکم/فیله.',
+    ex: [
+      { name: 'ددلیفت تراپ‌بار', en: 'Trap Bar Deadlift', type: 'compound', typeText: 'Compound', sets: 2, range: [4, 6], restText: '۱۸۰ ثانیه', restSec: 180, muscle: 'legs', section: 'main',
+        target: 'گلوتئوس ماکسیموس، چهارسر، همسترینگ، فیله و گریپ.',
+        desc: 'سنگین‌ترین حرکت هفته — مستقل. شکم منقبض، ستون فقرات خنثی و وزنه با فشار پا و بازشدن کنترل‌شدهٔ لگن بلند شود؛ پیش از خراب‌شدن فرم ست را تمام کن.',
+        alt: 'ددلیفت کلاسیک یا تراپ‌بار سبک‌تر.',
+        superset: 'ندارد؛ با هیچ حرکتی سوپرست نشود.' },
+      { name: 'هاک اسکات', en: 'Hack Squat', type: 'compound', typeText: 'سوپرست A · Compound', sets: 3, range: [8, 12], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'quads', section: 'main', group: 'سوپرست A',
+        target: 'چهارسر ران با مشارکت باسن.',
+        desc: 'تنه و پشت به تکیه‌گاه چسبیده، زانو هم‌راستا با پنجه؛ تا عمق مناسب پایین و بدون قفل‌شدن شدید زانو بالا بیا.',
+        alt: 'جلو اسکات یا پرس پا.',
+        superset: 'جفت با پشت پا خوابیده — چهارسر (بزرگ) + همسترینگ.' },
+      { name: 'پشت پا خوابیده', en: 'Lying Leg Curl', type: 'iso', typeText: 'سوپرست A · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۱۲۰ ثانیه بعد از جفت', restSec: 120, muscle: 'hamstrings', section: 'main', group: 'سوپرست A',
+        target: 'همسترینگ.',
+        desc: 'لگن روی پد ثابت، پاشنه به سمت باسن و بخش منفی کنترل‌شده.',
+        alt: 'پشت پا نشسته.',
+        superset: 'جفت با هاک اسکات.' },
+      { name: 'هیپ‌تراست', en: 'Hip Thrust', type: 'compound', typeText: 'سوپرست B · Compound', sets: 3, range: [8, 12], restText: 'بدون استراحت بین دو حرکت؛ ۹۰ ثانیه بعد از جفت', restSec: 90, muscle: 'glutes', section: 'main', group: 'سوپرست B',
+        target: 'گلوتئوس ماکسیموس؛ عضلهٔ اصلی باسن.',
+        desc: 'در اوج حرکت لگن کامل باز، دنده‌ها پایین و شکم منقبض؛ ۱ تا ۲ ثانیه مکث و بدون قوس بیش‌ازحد کمر.',
+        alt: 'هیپ‌تراست دستگاه یا اسمیت.',
+        superset: 'جفت با پالوف پرس — باسن (بزرگ) + مرکزی (کوچک).' },
+      { name: 'پالوف پرس', en: 'Pallof Press', type: 'iso', typeText: 'سوپرست B · Core', sets: 3, range: [10, 12], setsNote: 'برای هر سمت', restText: 'بدون استراحت بین دو حرکت؛ ۹۰ ثانیه بعد از جفت', restSec: 90, muscle: 'abs', section: 'main', group: 'سوپرست B',
+        target: 'عضلات عرضی شکم و ضدچرخش تنه.',
+        desc: 'کابل در ارتفاع سینه، دسته مستقیم جلو و اجازه نده تنه بچرخد؛ لگن و شانه ثابت.',
+        alt: 'پلانک پهلو یا ضدچرخش با کش.',
+        superset: 'جفت با هیپ‌تراست.' },
+      { name: 'لانج بلغاری', en: 'Bulgarian Split Squat', type: 'compound', typeText: 'سوپرست C · Compound', sets: 2, range: [8, 10], setsNote: 'برای هر پا', restText: 'بدون استراحت بین دو حرکت؛ ۹۰ ثانیه بعد از جفت', restSec: 90, muscle: 'glutes', section: 'main', group: 'سوپرست C',
+        target: 'باسن، چهارسر و تثبیت‌کننده‌های لگن.',
+        desc: 'پای عقب روی نیمکت؛ پایین‌رفتن تا دامنهٔ مناسب بدون از‌دست‌دادن تعادل. خم‌شدن کمی تنه تأکید باسن را بالا می‌برد.',
+        alt: 'لانج راه‌رفتنی یا استپ‌آپ.',
+        superset: 'جفت با ساق نشسته — لانج (بزرگ) + ساق (کوچک).' },
+      { name: 'ساق پا نشسته', en: 'Seated Calf Raise', type: 'iso', typeText: 'سوپرست C · Isolation', sets: 2, range: [15, 20], restText: 'بدون استراحت بین دو حرکت؛ ۹۰ ثانیه بعد از جفت', restSec: 90, muscle: 'calves', section: 'main', group: 'سوپرست C',
+        target: 'سولئوس (Soleus)، بخش عمقی ساق.',
+        desc: 'زانو خم، پاشنه تا کشش مناسب پایین و مکث کوتاه در بالا؛ نیمه‌کاره اجرا نشود.',
+        alt: 'ساق نشسته دستگاه.',
+        superset: 'جفت با لانج بلغاری.' },
+      { name: 'بالا آوردن زانو آویزان', en: 'Hanging Knee Raise', type: 'iso', typeText: 'سوپرست D · Core', sets: 2, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'abs', section: 'main', group: 'سوپرست D',
+        target: 'رکتوس ابدومینیس با مشارکت خم‌کننده‌های لگن.',
+        desc: 'آویزان شو، زانوها بالا و در انتها لگن کمی به سمت دنده‌ها جمع شود. تاب‌خوردن بدن ممنوع.',
+        alt: 'کرانچ معکوس روی نیمکت.',
+        superset: 'جفت با هایپراکستنشن — شکم + فیله.' },
+      { name: 'هایپراکستنشن کنترل‌شده', en: '45° Back Extension', type: 'iso', typeText: 'سوپرست D · Isolation', sets: 2, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'lowerback', section: 'main', group: 'سوپرست D',
+        target: 'راست‌کننده‌های ستون فقرات، باسن و همسترینگ.',
+        desc: 'ستون خنثی و حرکت از مفصل لگن؛ تا وضعیت صاف بالا بیا و به عقب خم نشو. اگر خستگی ددلیفت مانع شد، سبک اجرا کن.',
+        alt: 'اکستنشن لگن با کابل یا Bird Dog.',
+        superset: 'جفت با بالا آوردن زانو آویزان.' }
+    ]
+  }
+}
+
+// ==================== برنامهٔ سوم: Push / Pull / Legs + Upper ====================
+export const PPL_SESSIONS: Record<number, SessionTemplate> = {
+  6: {
+    name: 'شنبه — Push | سینه + سرشانه + پشت‌بازو',
+    parts: 'سینه (هر سه سر) + سرشانه جلویی/میانی + پشت‌بازو (دو زاویه)',
+    focus: 'روز فشار: همهٔ حرکات هل‌دادنی. پشت‌بازو در دو زاویه (پرس‌کردنی و بالای سر) برای رشد کامل سه‌سر بازو.',
+    ex: [
+      { name: 'پرس سینه هالتر', en: 'Barbell Bench Press', type: 'compound', typeText: 'Compound', sets: 3, range: [6, 8], restText: '۱۵۰–۱۸۰ ثانیه', restSec: 150, muscle: 'chest', section: 'main',
+        target: 'سینه بزرگ (الیاف جناغی) با مشارکت سرشانه جلویی و پشت‌بازو.',
+        desc: 'حرکت اصلی روز. کتف تثبیت‌شده، پاها محکم و میله با کنترل به میانی/پایینی سینه.',
+        alt: 'پرس سینه دمبل یا دستگاه.',
+        superset: 'ندارد؛ حرکت اصلی سنگین روز.' },
+      { name: 'پرس بالا سینه دمبل', en: 'Incline Dumbbell Press', type: 'compound', typeText: 'Compound', sets: 3, range: [8, 12], restText: '۱۲۰ ثانیه', restSec: 120, muscle: 'chest', section: 'main',
+        target: 'بخش ترقوه‌ای سینه (بالاسینه).',
+        desc: 'نیمکت ۱۵ تا ۳۰ درجه؛ دامنهٔ کامل با کشش کنترل‌شده در پایین.',
+        alt: 'پرس بالا سینه هالتر.',
+        superset: 'ندارد.' },
+      { name: 'پرس سرشانه دستگاه', en: 'Machine Shoulder Press', type: 'compound', typeText: 'Compound', sets: 3, range: [8, 10], restText: '۱۲۰ ثانیه', restSec: 120, muscle: 'shoulders', section: 'main',
+        target: 'دلتوئید جلویی و میانی.',
+        desc: 'پشت به تکیه‌گاه، مسیر طبیعی و بدون قوس کمر. در بالا دست‌ها را قفل نکن.',
+        alt: 'پرس سرشانه دمبل یا هالتر.',
+        superset: 'ندارد.' },
+      { name: 'نشر جانب دمبل', en: 'Dumbbell Lateral Raise', type: 'iso', typeText: 'Isolation', sets: 3, range: [12, 15], restText: '۷۵ ثانیه', restSec: 75, muscle: 'shoulders', section: 'main',
+        target: 'دلتوئید میانی؛ پهنای شانه.',
+        desc: 'تا حدود ارتفاع شانه بالا، بدون تاب‌دادن تنه.',
+        alt: 'نشر جانب سیم‌کش.',
+        superset: 'ندارد.' },
+      { name: 'پشت‌بازو سیم‌کش طنابی', en: 'Rope Triceps Pushdown', type: 'iso', typeText: 'Isolation', sets: 3, range: [10, 12], restText: '۷۵ ثانیه', restSec: 75, muscle: 'arms', section: 'main',
+        target: 'سر خارجی و میانی سه‌سر بازو.',
+        desc: 'آرنج ثابت، فشار به پایین و بازکردن طناب در انتها.',
+        alt: 'پشت‌بازو میله صاف.',
+        superset: 'ندارد.' },
+      { name: 'پشت‌بازو بالای سر دمبل', en: 'Overhead Dumbbell Triceps Extension', type: 'iso', typeText: 'Isolation', sets: 2, range: [10, 12], restText: '۶۰–۷۵ ثانیه', restSec: 60, muscle: 'arms', section: 'main',
+        target: 'سر بلند پشت‌بازو در وضعیت کشیده.',
+        desc: 'آرنج کنار سر ثابت و بازکردن کنترل‌شدهٔ آرنج؛ کمر قوس نخورد.',
+        alt: 'پشت‌بازو بالای سر سیم‌کش.',
+        superset: 'ندارد؛ پایان‌بندی روز.' }
+    ]
+  },
+  0: {
+    name: 'یکشنبه — Pull | زیربغل + پشت + پشت‌شانه + جلو بازو',
+    parts: 'لات (پهنایی) + پشت میانی (ضخامت) + پشت‌شانه + جلو بازو (دو زاویه) + کول',
+    focus: 'روز کشش: تمام حرکات کشیدنی. جلو بازو با سوپرست جفت‌شدنی است تا بازو کامل کار کند.',
+    ex: [
+      { name: 'بارفیکس', en: 'Pull-Up', type: 'compound', typeText: 'Compound', sets: 3, range: [6, 10], restText: '۱۵۰ ثانیه', restSec: 150, muscle: 'lats', section: 'main',
+        target: 'لاتیسیموس دورسی و ترس ماژور؛ پهنای پشت.',
+        desc: 'از آویزان کنترل‌شده، کتف فعال و آرنج به سمت پایین. تاب ممنوع.',
+        alt: 'لت سیم‌کش دست باز.',
+        superset: 'ندارد؛ حرکت اصلی روز.' },
+      { name: 'زیربغل دستگاه تکیه‌دار', en: 'Chest Supported Row', type: 'compound', typeText: 'Compound', sets: 3, range: [8, 10], restText: '۱۲۰–۱۵۰ ثانیه', restSec: 120, muscle: 'lats', section: 'main',
+        target: 'پشت میانی و تراپس میانی؛ ضخامت پشت.',
+        desc: 'سینه روی تکیه‌گاه، آرنج به عقب و جمع‌شدن کتف در انتها.',
+        alt: 'زیربغل هالتر خم یا قایقی.',
+        superset: 'ندارد.' },
+      { name: 'قایقی سیم‌کش', en: 'Seated Cable Row', type: 'compound', typeText: 'Compound', sets: 3, range: [8, 12], restText: '۱۲۰ ثانیه', restSec: 120, muscle: 'lats', section: 'main',
+        target: 'رومبوئید، تراپس میانی/پایینی و لات.',
+        desc: 'تنه ثابت، آرنج به عقب و کتف جمع‌شده در انتها.',
+        alt: 'تی‌بار یا زیربغل تک‌دست.',
+        superset: 'ندارد.' },
+      { name: 'فیس پول سیم‌کش', en: 'Face Pull', type: 'iso', typeText: 'Isolation', sets: 3, range: [12, 15], restText: '۷۵ ثانیه', restSec: 75, muscle: 'rear', section: 'main',
+        target: 'پشت‌شانه و چرخاننده‌های خارجی؛ سلامت شانه.',
+        desc: 'طناب به سمت صورت، آرنج باز و چرخش خارجی در انتها.',
+        alt: 'نشر خم سیم‌کش.',
+        superset: 'ندارد.' },
+      { name: 'جلو بازو EZ', en: 'EZ Bar Curl', type: 'iso', typeText: 'سوپرست · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'arms', section: 'main', group: 'سوپرست بازو',
+        target: 'بایسپس براکی و براکیالیس.',
+        desc: 'آرنج کنار تنه ثابت، منفی ۲ تا ۳ ثانیه.',
+        alt: 'جلو بازو دمبل.',
+        superset: 'جفت با جلو بازو چکشی — دو زاویهٔ کامل بایسپس.' },
+      { name: 'جلو بازو چکشی دمبل', en: 'Hammer Curl', type: 'iso', typeText: 'سوپرست · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'arms', section: 'main', group: 'سوپرست بازو',
+        target: 'براکیالیس و براکیورادیالیس؛ قطر باز از نمای جانبی.',
+        desc: 'مچ خنثی (چکشی)، آرنج ثابت و بدون تاب.',
+        alt: 'کابل چکشی.',
+        superset: 'جفت با جلو بازو EZ.' },
+      { name: 'شراگ دمبل', en: 'Dumbbell Shrug', type: 'iso', typeText: 'Isolation', sets: 2, range: [12, 15], restText: '۶۰–۷۵ ثانیه', restSec: 60, muscle: 'traps', section: 'main',
+        target: 'تراپس بالایی؛ کول.',
+        desc: 'شانه‌ها مستقیم بالا، مکث یک ثانیه و پایین‌آوردن کنترل‌شده.',
+        alt: 'شراگ هالتر یا دستگاه.',
+        superset: 'ندارد؛ پایان‌بندی روز.' }
+    ]
+  },
+  2: {
+    name: 'سه‌شنبه — Legs | پایین‌تنه کامل',
+    parts: 'چهارسر + همسترینگ + باسن + ساق + شکم',
+    focus: 'روز پا: اسکوات و رومانیایی به‌عنوان حرکات اصلی مستقل؛ بقیهٔ حجم با حرکات تک‌مفصلی و ساق/شکم.',
+    ex: [
+      { name: 'اسکوات هالتر', en: 'Barbell Back Squat', type: 'compound', typeText: 'Compound', sets: 3, range: [6, 8], restText: '۱۵۰–۱۸۰ ثانیه', restSec: 150, muscle: 'legs', section: 'main',
+        target: 'چهارسر، گلوتئوس ماکسیموس و مغزی.',
+        desc: 'زانو هم‌راستا با پنجه، ستون خنثی و عمق با کنترل لگن.',
+        alt: 'هاک اسکات یا گابلت اسکات.',
+        superset: 'ندارد؛ حرکت اصلی سنگین.' },
+      { name: 'ددلیفت رومانیایی', en: 'Romanian Deadlift', type: 'compound', typeText: 'Compound', sets: 3, range: [8, 10], restText: '۱۵۰ ثانیه', restSec: 150, muscle: 'hamstrings', section: 'main',
+        target: 'همسترینگ و باسن؛ زنجیرهٔ پشتی.',
+        desc: 'لگن به عقب، هالتر نزدیک پا و کمر خنثی تا حفظ کشش همسترینگ.',
+        alt: 'رومانیایی دمبل.',
+        superset: 'ندارد.' },
+      { name: 'پرس پا', en: 'Leg Press', type: 'compound', typeText: 'Compound', sets: 3, range: [10, 12], restText: '۱۲۰ ثانیه', restSec: 120, muscle: 'quads', section: 'main',
+        target: 'چهارسر با مشارکت باسن.',
+        desc: 'زانو هم‌راستا با پنجه، بدون جداشدن لگن و قفل‌کردن زانو.',
+        alt: 'هاک اسکات.',
+        superset: 'ندارد.' },
+      { name: 'پشت پا نشسته', en: 'Seated Leg Curl', type: 'iso', typeText: 'Isolation', sets: 3, range: [10, 15], restText: '۷۵–۹۰ ثانیه', restSec: 75, muscle: 'hamstrings', section: 'main',
+        target: 'همسترینگ در طول کشیده.',
+        desc: 'لگن چسبیده به پشتی، جمع‌کردن ساق و منفی کنترل‌شده.',
+        alt: 'پشت پا خوابیده.',
+        superset: 'ندارد.' },
+      { name: 'ساق پا ایستاده', en: 'Standing Calf Raise', type: 'iso', typeText: 'Isolation', sets: 4, range: [10, 12], restText: '۷۵–۹۰ ثانیه', restSec: 75, muscle: 'calves', section: 'main',
+        target: 'گاستروکنمیوس.',
+        desc: 'دامنهٔ کامل با مکث در انقباض؛ بدون حرکت فنری.',
+        alt: 'ساق دستگاه.',
+        superset: 'ندارد.' },
+      { name: 'کرانچ سیم‌کش', en: 'Cable Crunch', type: 'iso', typeText: 'Isolation', sets: 3, range: [12, 15], restText: '۷۵ ثانیه', restSec: 75, muscle: 'abs', section: 'main',
+        target: 'رکتوس ابدومینیس.',
+        desc: 'خم‌شدن کنترل‌شدهٔ تنه به سمت لگن، نه کشیدن با دست.',
+        alt: 'کرانچ دستگاه.',
+        superset: 'ندارد؛ پایان‌بندی روز.' }
+    ]
+  },
+  3: {
+    name: 'چهارشنبه — Upper & Arms | بالاتنه سبک + بازو + ساعد + گردن',
+    parts: 'بالاسینه + سینه + لت + پشت‌شانه + بازو (آنتاگونیست) + ساعد + گردن',
+    focus: 'روز بالاتنه سبک و تمرکز بازو: جفت‌های آنتاگونیست بازو و ساعد با سوپرست اجرا می‌شوند.',
+    ex: [
+      { name: 'پرس بالا سینه هالتر', en: 'Incline Barbell Bench Press', type: 'compound', typeText: 'Compound', sets: 3, range: [6, 10], restText: '۱۵۰–۱۸۰ ثانیه', restSec: 150, muscle: 'chest', section: 'main',
+        target: 'بالاسینه (بخش ترقوه‌ای).',
+        desc: 'نیمکت ۱۵ تا ۳۰ درجه و میله با کنترل به بالای سینه.',
+        alt: 'پرس بالا سینه دمبل.',
+        superset: 'ندارد.' },
+      { name: 'لت دست جمع', en: 'Close-Grip Lat Pulldown', type: 'compound', typeText: 'Compound', sets: 3, range: [8, 12], restText: '۱۲۰ ثانیه', restSec: 120, muscle: 'lats', section: 'main',
+        target: 'لات با تأکید زیربغل پایینی و جلو بازو.',
+        desc: 'تنه ثابت، آرنج‌ها به کنار تنه و دسته تا بالای سینه.',
+        alt: 'بارفیکس دست جمع.',
+        superset: 'ندارد.' },
+      { name: 'پرس سینه دستگاه', en: 'Machine Chest Press', type: 'compound', typeText: 'Compound', sets: 2, range: [10, 12], restText: '۹۰ ثانیه', restSec: 90, muscle: 'chest', section: 'main',
+        target: 'سینه میانی/جناغی.',
+        desc: 'دامنهٔ کامل بدون درد؛ دسته در محدودهٔ میانی سینه.',
+        alt: 'پرس سینه دمبل.',
+        superset: 'ندارد.' },
+      { name: 'نشر خم دستگاه', en: 'Reverse Pec Deck', type: 'iso', typeText: 'Isolation', sets: 3, range: [12, 15], restText: '۷۵ ثانیه', restSec: 75, muscle: 'rear', section: 'main',
+        target: 'پشت‌شانه.',
+        desc: 'سینه به تکیه‌گاه، بازکردن دست‌ها بدون بالا‌رفتن شانه.',
+        alt: 'نشر خم دمبل.',
+        superset: 'ندارد.' },
+      { name: 'جلو بازو لاری EZ', en: 'Preacher Curl (EZ)', type: 'iso', typeText: 'سوپرست آنتاگونیست · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'arms', section: 'main', group: 'سوپرست بازو',
+        target: 'بایسپس براکی در کوتاه‌شده.',
+        desc: 'بازو روی لاری ثابت، پایین‌آوردن کنترل‌شده و انقباض در بالا.',
+        alt: 'جلو بازو لاری تک‌دست.',
+        superset: 'جفت آنتاگونیست با پشت‌بازو میله صاف.' },
+      { name: 'پشت‌بازو میله صاف سیم‌کش', en: 'Straight-Bar Pushdown', type: 'iso', typeText: 'سوپرست آنتاگونیست · Isolation', sets: 3, range: [10, 12], restText: 'بدون استراحت بین دو حرکت؛ ۷۵ ثانیه بعد از جفت', restSec: 75, muscle: 'arms', section: 'main', group: 'سوپرست بازو',
+        target: 'سه‌سر بازویی (هر سه سر).',
+        desc: 'آرنج ثابت، فشار کامل به پایین بدون درگیری شانه.',
+        alt: 'پشت‌بازو طنابی.',
+        superset: 'جفت آنتاگونیست با جلو بازو لاری.' },
+      { name: 'جلو بازو معکوس EZ', en: 'Reverse EZ Curl', type: 'iso', typeText: 'سوپرست ساعد · Isolation', sets: 2, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۶۰ ثانیه بعد از جفت', restSec: 60, muscle: 'forearms', section: 'main', group: 'سوپرست ساعد',
+        target: 'اکستنسورهای ساعد و براکیورادیالیس.',
+        desc: 'کف دست رو به پایین، مچ ثابت و وزنهٔ سبک.',
+        alt: 'جلو بازو معکوس دمبل.',
+        superset: 'جفت با مچ‌کرل.' },
+      { name: 'مچ‌کرل', en: 'Wrist Curl', type: 'iso', typeText: 'سوپرست ساعد · Isolation', sets: 2, range: [12, 15], restText: 'بدون استراحت بین دو حرکت؛ ۶۰ ثانیه بعد از جفت', restSec: 60, muscle: 'forearms', section: 'main', group: 'سوپرست ساعد',
+        target: 'فلکسورهای ساعد.',
+        desc: 'حرکت فقط از مچ با دامنهٔ کامل.',
+        alt: 'مچ‌کرل دمبل.',
+        superset: 'جفت با جلو بازو معکوس EZ.' },
+      { name: 'تمرین گردن با کش سبک', en: 'Neck Flexion / Extension', type: 'iso', typeText: 'Isolation', sets: 2, range: [15, 20], setsNote: 'در هر جهت', restText: '۶۰–۹۰ ثانیه', restSec: 60, muscle: 'neck', section: 'main',
+        target: 'عضلات گردن.',
+        desc: 'مقاومت سبک، دامنهٔ کوتاه و کنترل‌شده در دو جهت.',
+        alt: 'ایزومتریک گردن با دست.',
+        superset: 'ندارد؛ پایان‌بندی روز.' }
+    ]
+  }
+}
+
 // days of the week that have a gym session (0=Sun..6=Sat): شنبه/یکشنبه/سه‌شنبه/چهارشنبه
 export const GYM_DAYS = [6, 0, 2, 3]
 
@@ -348,6 +745,85 @@ export const PROGRESS_PRINCIPLES: ProgressPrinciple[] = [
 
 export const FINAL_GOAL = 'هدف نهایی: افزایش حجم عضلانی با حفظ تناسب، رشد متوازن عضلات اصلی و تکمیلی، و جلوگیری از خستگی غیرضروری.'
 
+// ==================== رجیستری برنامه‌های تمرینی ====================
+// چند برنامهٔ بدنسازی تعریف می‌شود؛ کاربر یکی را «فعال» انتخاب می‌کند و سشن‌ها
+// بر اساس همان برنامه ساخته می‌شوند. سشن‌های ثبت‌شده، اسنپ‌شات حرکات خود را دارند
+// و با تغییر برنامهٔ فعال، تاریخچهٔ آن‌ها حفظ می‌شود.
+export interface GymProgram {
+  id: string
+  name: string
+  subtitle: string
+  goal: string
+  layout: string
+  rules: string[]
+  principles: ProgressPrinciple[]
+  finalGoal: string
+  days: number[] // روزهای باشگاه (0=Sun..6=Sat)
+  sessions: Record<number, SessionTemplate>
+}
+
+export const CLASSIC_PROGRAM: GymProgram = {
+  id: 'classic',
+  name: PROGRAM_TITLE,
+  subtitle: PROGRAM_SUBTITLE,
+  goal: PROGRAM_GOAL,
+  layout: WEEK_LAYOUT,
+  rules: EXECUTION_RULES,
+  principles: PROGRESS_PRINCIPLES,
+  finalGoal: FINAL_GOAL,
+  days: GYM_DAYS,
+  sessions: SESSIONS
+}
+
+export const SUPERSET_PROGRAM: GymProgram = {
+  id: 'superset',
+  name: 'سوپرست حرفه‌ای — عضلهٔ بزرگ + عضلهٔ کوچک',
+  subtitle: '۴ روز در هفته | Superset / Tri-set | حجم + قدرت + صرفه‌جویی زمان',
+  goal: 'هدف: رشد حداکثری تمام گروه‌های عضلانی با جفت‌کردن عضلهٔ بزرگ و عضلهٔ کوچک در سوپرست/تریپ‌ست؛ پمپاژ عضلانی بالا، زمان تمرین کوتاه‌تر و حفظ قدرت در حرکات اصلی سنگین.',
+  layout: 'چیدمان هفته: شنبه Upper A · یکشنبه Lower A · دوشنبه استراحت · سه‌شنبه Upper B · چهارشنبه Lower B · پنجشنبه استراحت · جمعه استراحت',
+  rules: [
+    'سوپرست: دو حرکت بدون استراحت بین‌آن‌ها؛ بعد از هر جفت ۷۵ تا ۱۵۰ ثانیه استراحت کن.',
+    'ترتیب جفت: اول عضلهٔ بزرگ، بعد عضلهٔ کوچک؛ عضلهٔ کوچک هرگز قبل از حرکت بزرگ آن جفت تمرین نشود.',
+    'تریپ‌ست: سه حرکت پشت‌سرهم بدون استراحت؛ بعد از آن ۹۰ تا ۱۲۰ ثانیه استراحت.',
+    'حرکات سنگین اصلی (اسکوات، ددلیفت تراپ‌بار، پرس اصلی) همیشه مستقل و با استراحت کامل اجرا می‌شوند.',
+    'جفت‌های آنتاگونیست (فشار/کشش مثل سینه+لات) بیشترین پمپاژ و بهترین عملکرد را دارند.',
+    'RIR: حرکات اصلی ۱ تا ۳ تکرار ذخیره؛ سوپرست‌ها ۰ تا ۲ تکرار ذخیره.',
+    'فاز منفی ۲ تا ۳ ثانیه کنترل‌شده؛ فاز مثبت قدرتی بدون خراب‌شدن فرم.',
+    'ست‌های گرم‌کردنی جزو ست‌های اصلی محاسبه نمی‌شوند.'
+  ],
+  principles: PROGRESS_PRINCIPLES,
+  finalGoal: 'هدف نهایی: پوشش هفتگی تمام گروه‌های عضلانی با بالاترین بهره‌وری زمانی — رشد متوازن، قدرت حفظ‌شده و جلوگیری از خستگی غیرضروری.',
+  days: GYM_DAYS,
+  sessions: SUPERSET_SESSIONS
+}
+
+export const PPL_PROGRAM: GymProgram = {
+  id: 'ppl',
+  name: 'Push / Pull / Legs + Upper',
+  subtitle: '۴ روز در هفته | تفکیک کلاسیک + سوپرست بازو و ساعد',
+  goal: 'هدف: هر گروه عضلانی در روز اختصاصی خودش با ریکاوری کامل‌تر؛ روز چهارشنبه تمرکز بازو، ساعد و گردن با جفت‌های آنتاگونیست.',
+  layout: 'چیدمان هفته: شنبه Push · یکشنبه Pull · دوشنبه استراحت · سه‌شنبه Legs · چهارشنبه Upper & Arms · پنجشنبه استراحت · جمعه استراحت',
+  rules: [
+    'حرکات اصلی (Compound): استراحت ۱۵۰ تا ۱۸۰ ثانیه.',
+    'حرکات تک‌مفصلی (Isolation): استراحت ۶۰ تا ۹۰ ثانیه.',
+    'سوپرست‌های بازو/ساعد: بدون استراحت بین دو حرکت، سپس ۶۰ تا ۷۵ ثانیه استراحت.',
+    'RIR: حرکات اصلی ۱ تا ۳؛ تک‌مفصلی ۰ تا ۲.',
+    'فاز منفی ۲ تا ۳ ثانیه کنترل‌شده؛ فاز مثبت قدرتی.',
+    'ست‌های گرم‌کردنی جزو ست‌های اصلی محاسبه نمی‌شوند.'
+  ],
+  principles: PROGRESS_PRINCIPLES,
+  finalGoal: 'هدف نهایی: رشد متوازن تمام عضلات با روزهای اختصاصی و ریکاوری بهینه بین جلسات.',
+  days: GYM_DAYS,
+  sessions: PPL_SESSIONS
+}
+
+export const GYM_PROGRAMS: GymProgram[] = [SUPERSET_PROGRAM, CLASSIC_PROGRAM, PPL_PROGRAM]
+export const DEFAULT_PROGRAM_ID = 'superset'
+
+export function getProgram(id?: string): GymProgram {
+  return GYM_PROGRAMS.find(p => p.id === id) ?? GYM_PROGRAMS.find(p => p.id === DEFAULT_PROGRAM_ID)!
+}
+
 // compound: 2–3 min, isolation: 60–90 s (طبق راهنمای برنامه)
 export const restFor = (type: 'compound' | 'iso'): number => type === 'compound' ? 150 : 75
 
@@ -417,8 +893,10 @@ export const INJECTIONS: InjectionPlan[] = [
 ]
 
 // ---------- build a session skeleton from the template for a weekday ----------
-export function buildSession(dayISO: string, weekday: number): SessionRecord {
-  const t = SESSIONS[weekday]
+// sessions پیش‌فرض = برنامهٔ کلاسیک (سازگار با تست‌ها)؛ برای برنامهٔ فعال،
+// سشن‌های همان برنامه پاس داده می‌شود.
+export function buildSession(dayISO: string, weekday: number, sessions: Record<number, SessionTemplate> = SESSIONS): SessionRecord {
+  const t = sessions[weekday]
   // rest day (no template): empty skeleton for weight/food logging only
   if (!t) return { day: dayISO, ex: [], mini: [], vol: 0, dur: 0 }
   const ex: GymExercise[] = t.ex.map(e => ({
@@ -427,6 +905,7 @@ export function buildSession(dayISO: string, weekday: number): SessionRecord {
     type: e.type,
     typeText: e.typeText,
     restText: e.restText,
+    group: e.group,
     sets: e.sets,
     range: e.range,
     muscle: e.muscle,

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import type { DBShape, StickyNote, NotebookEntry, CreditReport, DailyItem, GymData, HouseholdConfig } from './ports/storage'
-import type { SessionRecord, Account, Transaction, Loan, Goal, Asset } from './types'
-import { createStorage, EMPTY_DB, EMPTY_GYM, DEFAULT_HOUSEHOLD } from './ports/storage'
+import type { DBShape, StickyNote, NotebookEntry, CreditReport, DailyItem, GymData, HouseholdConfig, LearningData } from './ports/storage'
+import type { SessionRecord, Account, Transaction, Loan, Goal, Asset, LearnTopicState, LearnStatus } from './types'
+import { createStorage, EMPTY_DB, EMPTY_GYM, EMPTY_LEARNING, DEFAULT_HOUSEHOLD } from './ports/storage'
 import { todayISO } from './lib/jalali'
 
 const storage = createStorage()
@@ -23,7 +23,36 @@ function normGym(g: unknown): GymData {
     sessions: base.sessions ?? {},
     recovery: base.recovery ?? {},
     supplements: base.supplements ?? EMPTY_GYM.supplements,
-    injections: base.injections ?? EMPTY_GYM.injections
+    injections: base.injections ?? EMPTY_GYM.injections,
+    activeProgram: base.activeProgram ?? EMPTY_GYM.activeProgram
+  }
+}
+
+const LEARN_STATUSES: LearnStatus[] = ['not-started', 'in-progress', 'needs-review', 'practicing', 'completed', 'mastered']
+function normTopic(t: unknown): LearnTopicState {
+  const x = (t && typeof t === 'object' ? t : {}) as Partial<LearnTopicState>
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 0)
+  return {
+    status: LEARN_STATUSES.includes(x.status as LearnStatus) ? (x.status as LearnStatus) : 'not-started',
+    concept: num(x.concept),
+    explain: num(x.explain),
+    problem: num(x.problem),
+    practice: num(x.practice),
+    review: num(x.review),
+    reviewCount: typeof x.reviewCount === 'number' && x.reviewCount > 0 ? Math.floor(x.reviewCount) : 0,
+    lastStudied: x.lastStudied,
+    nextReview: x.nextReview,
+    notes: x.notes
+  }
+}
+function normLearning(l: unknown): LearningData {
+  const base: LearningData = l && typeof l === 'object' ? l as LearningData : EMPTY_LEARNING
+  const topics: Record<string, LearnTopicState> = {}
+  for (const [k, v] of Object.entries(base.topics ?? {})) topics[k] = normTopic(v)
+  return {
+    topics,
+    log: Array.isArray(base.log) ? base.log : [],
+    interviews: Array.isArray(base.interviews) ? base.interviews : []
   }
 }
 
@@ -61,7 +90,8 @@ export async function initDB(): Promise<DBShape> {
       gymTest: raw.gymTest ?? [],
       gymSettings: raw.gymSettings ?? {},
       accounts: raw.accounts ?? [],
-      household: normHousehold(raw.household)
+      household: normHousehold(raw.household),
+      learning: normLearning(raw.learning)
     }
     loaded = true
   }
@@ -83,7 +113,8 @@ export function setDB(next: DBShape) {
     gymTest: next.gymTest ?? [],
     gymSettings: next.gymSettings ?? {},
     accounts: next.accounts ?? [],
-    household: normHousehold(next.household)
+    household: normHousehold(next.household),
+    learning: normLearning(next.learning)
   }
   void storage.save(db)
   emit()
@@ -154,6 +185,14 @@ export function patchSession(day: string, fn: (r: SessionRecord) => void) {
   if (!rec) return
   fn(rec)
   updateDB({ gym: { ...db.gym, sessions: { ...db.gym.sessions, [day]: rec } } })
+}
+
+// ---- learning updaters ----
+export function updateLearning(patch: Partial<LearningData>) {
+  updateDB({ learning: { ...db.learning, ...patch } })
+}
+export function setTopicState(key: string, state: LearnTopicState) {
+  updateLearning({ topics: { ...db.learning.topics, [key]: state } })
 }
 
 // ---- finance updaters (transactions / loans / goals / assets / accounts / household) ----

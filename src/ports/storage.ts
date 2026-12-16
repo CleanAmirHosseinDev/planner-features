@@ -1,5 +1,5 @@
-import type { GymData, GymTest, GymSettings, Account, HouseholdConfig } from '../types'
-export type { GymData, GymTest, GymSettings, Account, HouseholdConfig }
+import type { GymData, GymTest, GymSettings, Account, HouseholdConfig, LearningData } from '../types'
+export type { GymData, GymTest, GymSettings, Account, HouseholdConfig, LearningData }
 
 export interface StickyNote {
   id: string
@@ -69,6 +69,7 @@ export interface DBShape {
   gymSettings: GymSettings
   accounts: Account[]
   household: HouseholdConfig
+  learning: LearningData
   version: number
 }
 
@@ -87,7 +88,14 @@ export const EMPTY_GYM: GymData = {
   sessions: {},
   recovery: {},
   supplements: [],
-  injections: []
+  injections: [],
+  activeProgram: 'superset'
+}
+
+export const EMPTY_LEARNING: LearningData = {
+  topics: {},
+  log: [],
+  interviews: []
 }
 
 export const EMPTY_DB: DBShape = {
@@ -109,6 +117,7 @@ export const EMPTY_DB: DBShape = {
   gymSettings: {},
   accounts: [],
   household: DEFAULT_HOUSEHOLD,
+  learning: EMPTY_LEARNING,
   version: 1
 }
 

@@ -1,6 +1,6 @@
 import { toFaDigits } from '../lib/jalali'
 
-export interface DonutProps {
+export interface RingChartProps {
   pct: number | null
   size?: number
   stroke?: number
@@ -9,7 +9,7 @@ export interface DonutProps {
   centerFont?: number
 }
 
-export function Donut({ pct, size = 96, stroke = 10, color = 'var(--ac)', label, centerFont }: DonutProps) {
+export function RingChart({ pct, size = 96, stroke = 10, color = 'var(--ac)', label, centerFont }: RingChartProps) {
   const has = pct != null
   const p = has ? Math.max(0, Math.min(100, Math.round(pct as number))) : 0
   const r = (size - stroke) / 2

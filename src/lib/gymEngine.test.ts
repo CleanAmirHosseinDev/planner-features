@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseBloodTestText, analyzeItems, testSummary, weekStartISO, gymAgg, aggSummary, GYM_DAYS, SESSIONS, MINI, buildSession } from './gymEngine'
+import { parseBloodTestText, analyzeItems, testSummary, weekStartISO, gymAgg, aggSummary, GYM_DAYS, SESSIONS, MINI, buildSession, GYM_PROGRAMS, SUPERSET_SESSIONS, PPL_SESSIONS, getProgram, DEFAULT_PROGRAM_ID } from './gymEngine'
 import type { GymData, SessionRecord } from '../types'
 import { EMPTY_GYM } from '../ports/storage'
 
@@ -141,6 +141,79 @@ describe('gymEngine aggregation', () => {
     expect(s.vol).toBe(3000)
     expect(s.mealsPct).toBe(75)
     expect(s.rec).toBeNull()
+  })
+})
+
+describe('gymEngine programs (multi-program system)', () => {
+  it('registers three programs and defaults to the superset program', () => {
+    expect(GYM_PROGRAMS.map(p => p.id)).toEqual(['superset', 'classic', 'ppl'])
+    expect(DEFAULT_PROGRAM_ID).toBe('superset')
+    expect(getProgram()).toBe(getProgram('superset'))
+    expect(getProgram('unknown-id').id).toBe(DEFAULT_PROGRAM_ID)
+    expect(getProgram('classic').id).toBe('classic')
+    expect(getProgram('ppl').id).toBe('ppl')
+  })
+
+  it('every program runs on the four gym days with valid templates', () => {
+    for (const p of GYM_PROGRAMS) {
+      expect(p.days).toEqual(GYM_DAYS)
+      expect(Object.keys(p.sessions)).toHaveLength(4)
+      for (const wd of p.days) {
+        const t = p.sessions[wd]
+        expect(t).toBeDefined()
+        expect(t.ex.length).toBeGreaterThan(4)
+        expect(t.focus.length).toBeGreaterThan(20)
+        for (const e of t.ex) {
+          expect(e.desc.length).toBeGreaterThan(20)
+          expect(e.target.length).toBeGreaterThan(3)
+          expect(e.alt.length).toBeGreaterThan(3)
+          expect(e.en.length).toBeGreaterThan(2)
+          expect(e.typeText.length).toBeGreaterThan(2)
+          expect(e.restText).toMatch(/ثانیه/)
+          expect(e.restSec).toBeGreaterThan(0)
+          expect(e.sets).toBeGreaterThan(0)
+          expect(e.range[1]).toBeGreaterThanOrEqual(e.range[0])
+        }
+      }
+    }
+  })
+
+  it('superset program covers every muscle group across the week', () => {
+    const muscles = new Set<string>()
+    for (const t of Object.values(SUPERSET_SESSIONS)) for (const e of t.ex) muscles.add(e.muscle)
+    for (const m of ['chest', 'lats', 'shoulders', 'rear', 'arms', 'traps', 'quads', 'hamstrings', 'legs', 'glutes', 'calves', 'abs', 'lowerback', 'forearms', 'neck', 'tibialis', 'inner']) {
+      expect(muscles.has(m), 'missing muscle: ' + m).toBe(true)
+    }
+  })
+
+  it('superset groups are well-formed: each group has 2 (superset) or 3 (triset) exercises', () => {
+    for (const t of Object.values(SUPERSET_SESSIONS)) {
+      const groups = new Map<string, number>()
+      for (const e of t.ex) if (e.group) groups.set(e.group, (groups.get(e.group) ?? 0) + 1)
+      expect(groups.size).toBeGreaterThan(0)
+      for (const [name, n] of groups) {
+        expect([2, 3], `${t.name} / ${name}`).toContain(n)
+      }
+    }
+    // تریپ‌ست سرشانه در روز شنبه باید سه‌عضو داشته باشد
+    const triset = SUPERSET_SESSIONS[6].ex.filter(e => e.group === 'تریپ‌ست D')
+    expect(triset).toHaveLength(3)
+  })
+
+  it('PPL program splits Push/Pull/Legs/Upper across the four days', () => {
+    expect(PPL_SESSIONS[6].name).toContain('Push')
+    expect(PPL_SESSIONS[0].name).toContain('Pull')
+    expect(PPL_SESSIONS[2].name).toContain('Legs')
+    expect(PPL_SESSIONS[3].name).toContain('Upper')
+  })
+
+  it('buildSession uses the given program sessions and copies the superset group', () => {
+    const s = buildSession('2026-12-05', 6, SUPERSET_SESSIONS)
+    expect(s.ex[0].name).toBe(SUPERSET_SESSIONS[6].ex[0].name)
+    expect(s.ex[0].group).toBe(SUPERSET_SESSIONS[6].ex[0].group)
+    expect(s.ex.length).toBe(SUPERSET_SESSIONS[6].ex.length)
+    const c = buildSession('2026-12-05', 6) // پیش‌فرض: برنامهٔ کلاسیک
+    expect(c.ex[0].name).toBe(SESSIONS[6].ex[0].name)
   })
 })
 

@@ -9,7 +9,9 @@ import FinanceView from './views/FinanceView'
 import GoalsView from './views/GoalsView'
 import MarketView from './views/MarketView'
 import GymView from './views/GymView'
+import LearningView from './views/LearningView'
 import ReportView from './views/ReportView'
+import AnalysisView from './views/AnalysisView'
 import AlertsView from './views/AlertsView'
 import NotesView from './views/NotesView'
 import SettingsView from './views/SettingsView'
@@ -17,9 +19,11 @@ import SettingsView from './views/SettingsView'
 const TABS = [
   { id: 'planner', name: 'برنامه', ico: '📅' },
   { id: 'gym', name: 'باشگاه', ico: '🏋️' },
+  { id: 'learn', name: 'یادگیری', ico: '🎓' },
   { id: 'finance', name: 'مالی', ico: '💰' },
   { id: 'goals', name: 'اهداف', ico: '🎯' },
   { id: 'report', name: 'گزارش', ico: '📋' },
+  { id: 'analysis', name: 'تحلیل', ico: '📊' },
   { id: 'market', name: 'بازار', ico: '📈' },
   { id: 'notes', name: 'یادداشت', ico: '📝' },
   { id: 'alerts', name: 'هشدارها', ico: '🔔' },
@@ -60,13 +64,15 @@ export default function App() {
         <h1 style={{ margin: '18px 0 2px' }}>سیستم زندگی</h1>
         <button className="btn sm" onClick={toggleTheme} title="تغییر تم">🌓</button>
       </div>
-      <p className="sub">برنامه‌ریزی + مالی + بازار + باشگاه/فیتنس + یادداشت · داده‌ها محلی و خصوصی</p>
+      <p className="sub">برنامه‌ریزی + مالی + بازار + باشگاه/فیتنس + یادگیری + یادداشت · داده‌ها محلی و خصوصی</p>
       <div className="view on">
         {tab === 'planner' && <PlannerView db={db} />}
         {tab === 'gym' && <GymView db={db} />}
+        {tab === 'learn' && <LearningView db={db} />}
         {tab === 'finance' && <FinanceView db={db} />}
         {tab === 'goals' && <GoalsView db={db} />}
         {tab === 'report' && <ReportView db={db} />}
+        {tab === 'analysis' && <AnalysisView db={db} />}
         {tab === 'market' && <MarketView db={db} />}
         {tab === 'notes' && <NotesView db={db} />}
         {tab === 'alerts' && <AlertsView db={db} />}

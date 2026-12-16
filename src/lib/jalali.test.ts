@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   gregorianToJalali, jalaliToGregorian, formatJalali, addDaysJalali,
-  diffDays, jalaliMonthDays, jalaliIsLeap, toFaDigits, addMonthsJalali
+  diffDays, jalaliMonthDays, jalaliIsLeap, toFaDigits, addMonthsJalali, addDaysISO
 } from './jalali'
 
 describe('jalali', () => {
@@ -16,6 +16,16 @@ describe('jalali', () => {
     const g = jalaliToGregorian(j.year, j.month, j.day)
     const back = gregorianToJalali(g.y, g.m, g.d)
     expect(back).toEqual(j)
+  })
+
+  it('converts Di/Bahman (Gregorian Jan/Feb) with the correct year', () => {
+    // 1404-10-11 = 2026-01-01 و 1404-11-20 = 2026-02-09 — regressions for the
+    // Hinnant year-correction bug (Jan/Feb dates used to come back one year early)
+    expect(jalaliToGregorian(1404, 10, 11)).toEqual({ y: 2026, m: 1, d: 1 })
+    expect(gregorianToJalali(2026, 1, 2)).toEqual({ year: 1404, month: 10, day: 12 })
+    expect(jalaliToGregorian(1404, 11, 20)).toEqual({ y: 2026, m: 2, d: 9 })
+    expect(addDaysISO('2026-01-01', 1)).toBe('2026-01-02')
+    expect(addDaysISO('2026-01-31', 1)).toBe('2026-02-01')
   })
 
   it('computes month days correctly', () => {

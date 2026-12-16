@@ -4,15 +4,14 @@ import type { GymExercise, SessionRecord, Measurement, Recovery, GymTest } from 
 import { toFaDigits, todayISO, dateToJalali, formatJalali, jalaliWeekdayName, jalaliToISO, addDaysISO, isoWeekday } from '../lib/jalali'
 import { updateDB, updateGym, patchSession } from '../store'
 import { Field } from '../components/Field'
-import { Donut } from '../components/Donut'
+import { RingChart } from '../components/RingChart'
 import {
-  SESSIONS, GYM_DAYS, MINI, MEALS_GYM, MEALS_REST,
+  MINI, MEALS_GYM, MEALS_REST,
   SUPPLEMENTS, INJECTIONS, buildSession, recomputeSession,
   exTime, est1rm, lastWeight, bmi, estFat, nutrition, recScore,
   progressionIntel, bodyAnalysis, gymAgg, aggSummary, type AggGran,
-  type SessionTemplate, type MealPlan,
-  PROGRAM_TITLE, PROGRAM_SUBTITLE, PROGRAM_GOAL, WEEK_LAYOUT,
-  EXECUTION_RULES, PROGRESS_PRINCIPLES, FINAL_GOAL,
+  type SessionTemplate, type MealPlan, type GymProgram,
+  GYM_PROGRAMS, getProgram,
   BLOOD_REFS, URINE_REFS, extractPdfText, parseBloodTestText, analyzeItems, testSummary, type TestFlag
 } from '../lib/gymEngine'
 
@@ -20,6 +19,7 @@ const DAY_SHORT = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
 
 const SUBTABS = [
   { id: 'session', name: 'سشن', ico: '🏋️' },
+  { id: 'programs', name: 'برنامه‌ها', ico: '🗂️' },
   { id: 'body', name: 'بدن', ico: '📏' },
   { id: 'food', name: 'تغذیه', ico: '🍽️' },
   { id: 'recovery', name: 'ریکاوری', ico: '🛌' },
@@ -33,6 +33,7 @@ export default function GymView({ db }: { db: DBShape }) {
   const [sub, setSub] = useState<Sub>('session')
   const [sel, setSel] = useState(todayISO())
   const g = db.gym
+  const program = getProgram(g.activeProgram)
   const hasData = (d: string) => !!(g.sessions[d] || g.recovery[d] || g.measurements.some(m => m.date === d))
   const showNav = sub === 'session' || sub === 'food' || sub === 'recovery'
   return (
@@ -45,9 +46,10 @@ export default function GymView({ db }: { db: DBShape }) {
         ))}
       </div>
       {showNav && <DateNav sel={sel} setSel={setSel} hasData={hasData} />}
-      {sub === 'session' && <SessionTab db={db} sel={sel} />}
+      {sub === 'session' && <SessionTab db={db} sel={sel} program={program} />}
+      {sub === 'programs' && <ProgramsTab db={db} />}
       {sub === 'body' && <BodyTab db={db} />}
-      {sub === 'food' && <FoodTab db={db} sel={sel} />}
+      {sub === 'food' && <FoodTab db={db} sel={sel} program={program} />}
       {sub === 'recovery' && <RecoveryTab key={sel} db={db} sel={sel} />}
       {sub === 'supp' && <SuppTab db={db} />}
       {sub === 'tests' && <TestsTab db={db} />}
@@ -97,18 +99,18 @@ function DateNav({ sel, setSel, hasData }: { sel: string; setSel: (d: string) =>
 }
 
 /* ============================ سشن ============================ */
-function SessionTab({ db, sel }: { db: DBShape; sel: string }) {
+function SessionTab({ db, sel, program }: { db: DBShape; sel: string; program: GymProgram }) {
   const g = db.gym
   const today = todayISO()
   const wd = isoWeekday(sel)
-  const isGym = GYM_DAYS.includes(wd)
+  const isGym = program.days.includes(wd)
   const rec = g.sessions[sel]
-  const template = SESSIONS[wd] ?? null
+  const template = program.sessions[wd] ?? null
   const meals = isGym ? MEALS_GYM : MEALS_REST
 
   const start = () => {
     if (rec) return
-    const r = buildSession(sel, wd)
+    const r = buildSession(sel, wd, program.sessions)
     updateGym({ sessions: { ...g.sessions, [sel]: r } })
   }
 
@@ -173,6 +175,7 @@ function SessionTab({ db, sel }: { db: DBShape; sel: string }) {
           {template.ex.map((e, i) => (
             <div key={i} style={{ padding: '8px 0', borderBottom: '1px solid var(--bd)' }}>
               <b style={{ fontSize: 13.5 }}>{toFaDigits(i + 1)}) {e.name} ({e.en})</b>
+              {e.group && <span className="pill" style={{ marginInlineStart: 6 }}>⚡ {e.group}</span>}
               <div className="note mono" style={{ marginTop: 2 }}>
                 {e.typeText} · {toFaDigits(e.sets)} ست × {toFaDigits(e.range[0])}–{toFaDigits(e.range[1])} تکرار{e.setsNote ? ` ${e.setsNote}` : ''} · استراحت {e.restText}
               </div>
@@ -189,24 +192,80 @@ function SessionTab({ db, sel }: { db: DBShape; sel: string }) {
       )}
 
       <div className="card">
-        <h3>📜 {PROGRAM_TITLE}</h3>
-        <p className="note">{PROGRAM_SUBTITLE}</p>
-        <p className="note" style={{ marginTop: 4 }}>{PROGRAM_GOAL}</p>
-        <p className="note" style={{ marginTop: 4 }}>{WEEK_LAYOUT}</p>
+        <h3>📜 {program.name} <span className="pill">برنامهٔ فعال</span></h3>
+        <p className="note">{program.subtitle}</p>
+        <p className="note" style={{ marginTop: 4 }}>{program.goal}</p>
+        <p className="note" style={{ marginTop: 4 }}>{program.layout}</p>
       </div>
 
       <div className="card">
         <h3>📋 قوانین اجرای برنامه</h3>
-        {EXECUTION_RULES.map((r, i) => <p key={i} className="note" style={{ margin: '3px 0' }}>• {r}</p>)}
+        {program.rules.map((r, i) => <p key={i} className="note" style={{ margin: '3px 0' }}>• {r}</p>)}
         <h4 style={{ fontSize: 13.5, margin: '14px 0 4px', color: 'var(--ac)' }}>اصول پیشرفت و اجرای برنامه</h4>
-        {PROGRESS_PRINCIPLES.map(p => (
+        {program.principles.map(p => (
           <div key={p.title} style={{ margin: '8px 0' }}>
             <b style={{ fontSize: 12.5 }}>{p.title}</b>
             {p.lines.map((l, i) => <p key={i} className="note" style={{ margin: '2px 0' }}>• {l}</p>)}
           </div>
         ))}
-        <p className="note" style={{ marginTop: 10, background: 'var(--card2)', borderRadius: 10, padding: '8px 10px' }}>{FINAL_GOAL}</p>
+        <p className="note" style={{ marginTop: 10, background: 'var(--card2)', borderRadius: 10, padding: '8px 10px' }}>{program.finalGoal}</p>
       </div>
+    </>
+  )
+}
+
+/* ============================ برنامه‌ها ============================ */
+function ProgramsTab({ db }: { db: DBShape }) {
+  const active = getProgram(db.gym.activeProgram)
+  const select = (p: GymProgram) => {
+    if (p.id === active.id) return
+    updateGym({ activeProgram: p.id })
+  }
+  return (
+    <>
+      <div className="card">
+        <h3>🗂️ انتخاب برنامهٔ تمرینی</h3>
+        <p className="note">
+          یک برنامه را انتخاب کن؛ از آن به بعد سشن‌ها، قوانین و چیدمان هفته بر اساس همان برنامه ساخته می‌شود.
+          سشن‌های گذشته با تغییر برنامه حفظ می‌شوند و می‌توانی هر وقت خواستی برنامه را عوض کنی.
+        </p>
+      </div>
+      {GYM_PROGRAMS.map(p => {
+        const isActive = p.id === active.id
+        const exCount = Object.values(p.sessions).reduce((s, t) => s + t.ex.length, 0)
+        const supersetCount = Object.values(p.sessions).reduce((s, t) => s + t.ex.filter(e => e.group).length, 0)
+        return (
+          <div className="card" key={p.id} style={isActive ? { borderColor: 'var(--ac)' } : undefined}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
+              <h3 style={{ margin: 0 }}>
+                {p.name}
+                {isActive && <span className="pill">✓ برنامهٔ فعال</span>}
+              </h3>
+              {!isActive && <button className="btn ac sm" onClick={() => select(p)}>انتخاب این برنامه</button>}
+            </div>
+            <p className="note" style={{ marginTop: 4 }}>{p.subtitle}</p>
+            <p className="note" style={{ marginTop: 4 }}>{p.goal}</p>
+            <p className="note" style={{ marginTop: 4 }}>{p.layout}</p>
+            <div className="k" style={{ margin: '10px 0 0' }}>
+              <div><b>{toFaDigits(Object.keys(p.sessions).length)}</b><span>روز تمرین در هفته</span></div>
+              <div><b>{toFaDigits(exCount)}</b><span>حرکت در برنامه</span></div>
+              <div><b>{toFaDigits(supersetCount)}</b><span>حرکت در سوپرست/تریپ‌ست</span></div>
+            </div>
+            <div style={{ marginTop: 8 }}>
+              <b style={{ fontSize: 12.5 }}>قوانین اجرای برنامه:</b>
+              {p.rules.map((r, i) => <p key={i} className="note" style={{ margin: '2px 0' }}>• {r}</p>)}
+            </div>
+            <div style={{ marginTop: 6 }}>
+              <b style={{ fontSize: 12.5 }}>جلسات:</b>
+              {Object.values(p.sessions).map((t, i) => (
+                <p key={i} className="note" style={{ margin: '2px 0' }}>
+                  • {t.name} — {t.parts} ({toFaDigits(t.ex.length)} حرکت)
+                </p>
+              ))}
+            </div>
+          </div>
+        )
+      })}
     </>
   )
 }
@@ -232,11 +291,11 @@ function SessionEditor({ rec, template, onRow, onWt, onMeal, onWater, onMini, on
     <>
       <div className="card" style={{ display: 'flex', gap: 20, alignItems: 'center', justifyContent: 'space-around', flexWrap: 'wrap' }}>
         <div style={{ textAlign: 'center' }}>
-          <Donut pct={mealsPct} size={90} stroke={10} color="var(--orange)" label="رعایت وعده‌ها" />
+          <RingChart pct={mealsPct} size={90} stroke={10} color="var(--orange)" label="رعایت وعده‌ها" />
         </div>
         {setPct != null && (
           <div style={{ textAlign: 'center' }}>
-            <Donut pct={setPct} size={90} stroke={10} color="var(--ac)" label="تکمیل ست‌ها" />
+            <RingChart pct={setPct} size={90} stroke={10} color="var(--ac)" label="تکمیل ست‌ها" />
           </div>
         )}
       </div>
@@ -304,7 +363,10 @@ function ExerciseCard({ e, info, onRow }: { e: GymExercise; info?: SessionTempla
   return (
     <div className="card">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
-        <b>{e.name}{e.en ? ` (${e.en})` : ''} {isPR && <span className="pill" style={{ background: 'var(--warn)', color: '#fff' }}>PR</span>}</b>
+        <b>
+          {e.name}{e.en ? ` (${e.en})` : ''} {isPR && <span className="pill" style={{ background: 'var(--warn)', color: '#fff' }}>PR</span>}
+          {e.group && <span className="pill" style={{ marginInlineStart: 6 }}>⚡ {e.group}</span>}
+        </b>
         <span className="note">{e.typeText ?? (e.type === 'compound' ? 'Compound' : 'Iso')} · استراحت {e.restText ?? toFaDigits(e.rest) + ' ثانیه'}</span>
       </div>
       {info && (
@@ -469,14 +531,14 @@ function BodyTab({ db }: { db: DBShape }) {
 }
 
 /* ============================ تغذیه ============================ */
-function FoodTab({ db, sel }: { db: DBShape; sel: string }) {
+function FoodTab({ db, sel, program }: { db: DBShape; sel: string; program: GymProgram }) {
   const g = db.gym
   const n = useMemo(() => nutrition(g.base), [g.base])
   const today = todayISO()
   const rec = g.sessions[sel]
   const food = rec?.food ?? { meals: {} }
   const wd = isoWeekday(sel)
-  const isGym = GYM_DAYS.includes(wd)
+  const isGym = program.days.includes(wd)
   const meals = isGym ? MEALS_GYM : MEALS_REST
   const done = meals.filter((_, i) => food.meals[i]).length
   const pct = meals.length ? Math.round(done / meals.length * 100) : 0
@@ -503,7 +565,7 @@ function FoodTab({ db, sel }: { db: DBShape; sel: string }) {
           <div><b>{toFaDigits(pct)}٪</b><span>رعایت وعده‌های این روز</span></div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'center', marginTop: 10 }}>
-          <Donut pct={rec ? pct : null} size={86} stroke={9.5} color="var(--orange)" label="رعایت وعده‌های این روز" />
+          <RingChart pct={rec ? pct : null} size={86} stroke={9.5} color="var(--orange)" label="رعایت وعده‌های این روز" />
         </div>
         <p className="help">تخمین بر پایهٔ فرمول Mifflin-St Jeor + ضریب فعالیت. با روند وزن و قدرت اصلاحش کن.</p>
       </div>
@@ -872,11 +934,11 @@ function AggCard({ db }: { db: DBShape }) {
         <div><b>{sum.mealsPct != null ? toFaDigits(sum.mealsPct) + '٪' : '—'}</b><span>میانگین رعایت وعده</span></div>
         <div><b>{sum.rec != null ? toFaDigits(sum.rec) + '٪' : '—'}</b><span>میانگین آمادگی</span></div>
       </div>
-      <p className="note" style={{ marginTop: 4 }}>دونات {granName} — درصد رعایت وعده‌ها در هر {gran === 'daily' ? 'روز' : gran === 'weekly' ? 'هفته' : 'ماه'}</p>
+      <p className="note" style={{ marginTop: 4 }}>نمودار {granName} — درصد رعایت وعده‌ها در هر {gran === 'daily' ? 'روز' : gran === 'weekly' ? 'هفته' : 'ماه'}</p>
       <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 6 }}>
         {pts.map(p => (
           <div key={p.key} style={{ textAlign: 'center', minWidth: 76, flexShrink: 0 }}>
-            <Donut
+            <RingChart
               pct={p.mealsPct}
               size={58}
               stroke={7}

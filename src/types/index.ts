@@ -171,6 +171,7 @@ export interface GymExercise {
   type: 'compound' | 'iso'
   typeText?: string // برچسب دقیق نوع طبق برنامه (Compound / Isolation / Core / ...)
   restText?: string // متن دقیق استراحت طبق برنامه (مثلاً «۱۵۰–۱۸۰ ثانیه»)
+  group?: string // برچسب گروه سوپرست/تریپ‌ست (مثلاً «سوپرست A»)
   sets: number
   range: [number, number]
   muscle: string
@@ -236,6 +237,7 @@ export interface GymData {
   recovery: Record<string, Recovery>
   supplements: SupplementPlan[]
   injections: InjectionPlan[]
+  activeProgram?: string // شناسهٔ برنامهٔ تمرینی فعال (gymEngine.GYM_PROGRAMS)
 }
 
 export interface TestItem { name: string; value: number; unit?: string }
@@ -255,4 +257,52 @@ export interface GymSettings {
   remindInjections?: boolean
   remindTests?: boolean
   physicianNote?: string
+}
+
+// ==================== Learning / مسیرهای یادگیری ====================
+export type LearnStatus =
+  | 'not-started'    // شروع‌نشده
+  | 'in-progress'    // در حال یادگیری
+  | 'needs-review'   // نیاز به مرور (فراموشی)
+  | 'practicing'     // در حال تمرین/پیاده‌سازی
+  | 'completed'      // تکمیل‌شده
+  | 'mastered'       // تسلط‌یافته
+
+// وزن معیارها طبق ماسترپلن: درک ۲۵٪، توضیح شفاهی ۲۰٪، حل مسئله ۲۰٪، پیاده‌سازی ۲۵٪، مرور ۱۰٪
+export interface LearnTopicState {
+  status: LearnStatus
+  concept: number  // ۰–۱۰۰ درک مفهومی
+  explain: number  // ۰–۱۰۰ توانایی توضیح شفاهی
+  problem: number  // ۰–۱۰۰ حل مسئله و تمرین
+  practice: number // ۰–۱۰۰ پیاده‌سازی عملی
+  review: number   // ۰–۱۰۰ مرور و ماندگاری دانش
+  reviewCount: number   // چند مرور spaced انجام شده
+  lastStudied?: string  // ISO — آخرین مطالعه/مرور
+  nextReview?: string   // ISO — موعد مرور بعدی
+  notes?: string
+}
+
+export interface LearnLogEntry {
+  id: string
+  date: string      // ISO
+  pathId: string
+  topicId: string
+  minutes: number
+  output: string    // یادداشت/توضیح آزاد جلسه (اختیاری)
+  tasks?: string[]  // تسک‌های تمرینی انجام‌شده (از فهرست تسک‌های همان مبحث)
+  mastery: number   // ۰–۱۰۰ خودارزیابیِ تسلط در آن جلسه
+}
+
+export interface MockInterview {
+  id: string
+  date: string        // ISO
+  cto: number         // ۰–۱۰۰ نمرهٔ مصاحبهٔ CTO (عمق دانش و معماری)
+  lead: number        // ۰–۱۰۰ نمرهٔ Team Lead (پیاده‌سازی و حل مسئله)
+  note?: string
+}
+
+export interface LearningData {
+  topics: Record<string, LearnTopicState> // کلید: `${pathId}:${topicId}`
+  log: LearnLogEntry[]
+  interviews: MockInterview[]
 }

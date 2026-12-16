@@ -3,7 +3,7 @@ import type { DBShape } from '../ports/storage'
 import { buildWeeklyStats, weeklyReportHTML } from '../lib/weeklyReport'
 import { todayISO, toFaDigits } from '../lib/jalali'
 import { fmtRial } from '../lib/money'
-import { Donut } from '../components/Donut'
+import { RingChart } from '../components/RingChart'
 
 const STATE_FA: Record<string, string> = {
   done: 'رسیده ✓', ontrack: 'در مسیر', behind: 'عقب', overdue: 'مهلت گذشته'
@@ -56,22 +56,22 @@ export default function ReportView({ db }: { db: DBShape }) {
       </div>
 
       <div className="card">
-        <h3>دونات‌های هفته</h3>
+        <h3>نمای هفته</h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'space-around', marginTop: 8 }}>
           <div style={{ textAlign: 'center' }}>
-            <Donut pct={stats.planner.totalCount > 0 ? Math.min(100, Math.round(stats.planner.totalDone / stats.planner.totalCount * 100)) : null} size={86} stroke={9.5} color="var(--info)" label="آیتم‌های انجام‌شده" />
+            <RingChart pct={stats.planner.totalCount > 0 ? Math.min(100, Math.round(stats.planner.totalDone / stats.planner.totalCount * 100)) : null} size={86} stroke={9.5} color="var(--info)" label="آیتم‌های انجام‌شده" />
           </div>
           <div style={{ textAlign: 'center' }}>
-            <Donut pct={stats.gym.mealsPct} size={86} stroke={9.5} color="var(--orange)" label="رعایت وعده‌ها" />
+            <RingChart pct={stats.gym.mealsPct} size={86} stroke={9.5} color="var(--orange)" label="رعایت وعده‌ها" />
           </div>
           <div style={{ textAlign: 'center' }}>
-            <Donut pct={stats.gym.recAvg} size={86} stroke={9.5} color="var(--purple)" label="آمادگی تمرینی" />
+            <RingChart pct={stats.gym.recAvg} size={86} stroke={9.5} color="var(--purple)" label="آمادگی تمرینی" />
           </div>
           <div style={{ textAlign: 'center' }}>
-            <Donut pct={stats.goals.length ? Math.round(stats.goals.reduce((a, g) => a + g.pct, 0) / stats.goals.length) : null} size={86} stroke={9.5} color="var(--ac)" label="میانگین پیشرفت اهداف" />
+            <RingChart pct={stats.goals.length ? Math.round(stats.goals.reduce((a, g) => a + g.pct, 0) / stats.goals.length) : null} size={86} stroke={9.5} color="var(--ac)" label="میانگین پیشرفت اهداف" />
           </div>
         </div>
-        <p className="help" style={{ marginTop: 8 }}>همین دونات‌ها در خروجی PDF گزارش هفتگی هم چاپ می‌شوند.</p>
+        <p className="help" style={{ marginTop: 8 }}>همین نمودارها در خروجی PDF گزارش هفتگی هم چاپ می‌شوند.</p>
       </div>
 
       <div className="card">

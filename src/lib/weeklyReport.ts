@@ -188,7 +188,7 @@ function barChart(points: { label: string; value: number; unit?: string }[], col
   return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img">${bars}<line x1="${padX}" y1="${baseY}" x2="${W - padX}" y2="${baseY}" stroke="${GRAY}" stroke-width="1.5"></line></svg>`
 }
 
-function donut(segments: { value: number; color: string }[], centerTop: string, centerSub: string): string {
+function ring(segments: { value: number; color: string }[], centerTop: string, centerSub: string): string {
   const total = segments.reduce((a, b) => a + b.value, 0)
   const R = 40, C = 2 * Math.PI * R
   let off = 0
@@ -212,27 +212,27 @@ export function weeklyReportHTML(s: WeeklyStats, unit: 'toman' | 'rial', generat
   const volBars = barChart(s.days.map(d => ({ label: shortDay(d.weekday), value: d.vol })), '#6366f1')
 
   const mealsPct = s.gym.mealsPct
-  const mealsDonut = mealsPct != null
-    ? donut([{ value: mealsPct, color: '#0d9488' }, { value: Math.max(0, 100 - mealsPct), color: GRAY }], toFaDigits(mealsPct) + '٪', 'رعایت وعده‌ها')
-    : donut([{ value: 1, color: GRAY }], '—', 'داده‌ای نیست')
+  const mealsRing = mealsPct != null
+    ? ring([{ value: mealsPct, color: '#0d9488' }, { value: Math.max(0, 100 - mealsPct), color: GRAY }], toFaDigits(mealsPct) + '٪', 'رعایت وعده‌ها')
+    : ring([{ value: 1, color: GRAY }], '—', 'داده‌ای نیست')
 
   const planPct = s.planner.totalCount > 0 ? Math.min(100, Math.round(s.planner.totalDone / s.planner.totalCount * 100)) : 0
-  const planDonut = s.planner.totalCount > 0
-    ? donut([{ value: s.planner.totalDone, color: '#0ea5e9' }, { value: Math.max(0, s.planner.totalCount - s.planner.totalDone), color: GRAY }], toFaDigits(planPct) + '٪', 'آیتم‌های انجام‌شده')
-    : donut([{ value: 1, color: GRAY }], '—', 'برنامه خالی است')
+  const planRing = s.planner.totalCount > 0
+    ? ring([{ value: s.planner.totalDone, color: '#0ea5e9' }, { value: Math.max(0, s.planner.totalCount - s.planner.totalDone), color: GRAY }], toFaDigits(planPct) + '٪', 'آیتم‌های انجام‌شده')
+    : ring([{ value: 1, color: GRAY }], '—', 'برنامه خالی است')
 
   const cats = s.finance.categories
   const totalExp = cats.reduce((a, b) => a + b.amount, 0)
-  const expDonut = cats.length
-    ? donut(cats.slice(0, 6).map((c, i) => ({ value: c.amount, color: PALETTE[i % PALETTE.length] })), compactMoney(totalExp), 'هزینهٔ هفته')
-    : donut([{ value: 1, color: GRAY }], '—', 'هزینه‌ای ثبت نشده')
+  const expRing = cats.length
+    ? ring(cats.slice(0, 6).map((c, i) => ({ value: c.amount, color: PALETTE[i % PALETTE.length] })), compactMoney(totalExp), 'هزینهٔ هفته')
+    : ring([{ value: 1, color: GRAY }], '—', 'هزینه‌ای ثبت نشده')
   const expLegend = cats.slice(0, 6).map((c, i) =>
     `<span class="lg"><i style="background:${PALETTE[i % PALETTE.length]}"></i>${esc(c.name)}: ${compactMoney(c.amount)}</span>`).join('')
 
   const goalAvg = s.goals.length ? Math.round(s.goals.reduce((a, g) => a + g.pct, 0) / s.goals.length) : 0
-  const goalDonut = s.goals.length
-    ? donut([{ value: Math.max(goalAvg, 1), color: '#f59e0b' }, { value: Math.max(0, 100 - goalAvg), color: GRAY }], toFaDigits(goalAvg) + '٪', 'میانگین پیشرفت اهداف')
-    : donut([{ value: 1, color: GRAY }], '—', 'هدفی ثبت نشده')
+  const goalRing = s.goals.length
+    ? ring([{ value: Math.max(goalAvg, 1), color: '#f59e0b' }, { value: Math.max(0, 100 - goalAvg), color: GRAY }], toFaDigits(goalAvg) + '٪', 'میانگین پیشرفت اهداف')
+    : ring([{ value: 1, color: GRAY }], '—', 'هدفی ثبت نشده')
 
   const dayRows = s.days.map(d => `
     <tr>
@@ -275,11 +275,11 @@ export function weeklyReportHTML(s: WeeklyStats, unit: 'toman' | 'rial', generat
   .kpi b { display: block; font-size: 16.5px; margin-top: 2px; }
   .kpi .lbl { font-size: 11px; color: #64748b; }
   h2 { font-size: 15px; margin: 26px 0 10px; padding-bottom: 5px; border-bottom: 2px solid #0d9488; }
-  .charts, .donuts { display: flex; flex-wrap: wrap; gap: 12px; }
+  .charts, .rings { display: flex; flex-wrap: wrap; gap: 12px; }
   .chart-card { flex: 1 1 300px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
   .chart-card h4 { font-size: 12.5px; color: #475569; margin: 0 0 8px; }
-  .donut-card { flex: 1 1 170px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px; text-align: center; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
-  .donut-card h4 { font-size: 12px; color: #475569; margin: 0 0 6px; }
+  .ring-card { flex: 1 1 170px; background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px; text-align: center; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
+  .ring-card h4 { font-size: 12px; color: #475569; margin: 0 0 6px; }
   .lg { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: #475569; margin: 3px 6px 0 0; }
   .lg i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 6px; background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
@@ -299,7 +299,7 @@ export function weeklyReportHTML(s: WeeklyStats, unit: 'toman' | 'rial', generat
     .printbar { display: none; }
     body { margin: 0; padding: 0; background: #fff; max-width: none; }
     .hero { border-radius: 0; box-shadow: none; }
-    .kpi, .chart-card, .donut-card, table { box-shadow: none; break-inside: avoid; }
+    .kpi, .chart-card, .ring-card, table { box-shadow: none; break-inside: avoid; }
   }
   @page { margin: 12mm; }
 </style>
@@ -334,11 +334,11 @@ export function weeklyReportHTML(s: WeeklyStats, unit: 'toman' | 'rial', generat
 </div>
 
 <h2>🍩 نمای دایره‌ای هفته</h2>
-<div class="donuts">
-  <div class="donut-card"><h4>🍽️ رعایت وعده‌ها</h4>${mealsDonut}</div>
-  <div class="donut-card"><h4>✅ پیشرفت برنامه</h4>${planDonut}</div>
-  <div class="donut-card"><h4>💸 هزینه به تفکیک دسته</h4>${expDonut}<div>${expLegend}</div></div>
-  <div class="donut-card"><h4>🎯 میانگین پیشرفت اهداف</h4>${goalDonut}</div>
+<div class="rings">
+  <div class="ring-card"><h4>🍽️ رعایت وعده‌ها</h4>${mealsRing}</div>
+  <div class="ring-card"><h4>✅ پیشرفت برنامه</h4>${planRing}</div>
+  <div class="ring-card"><h4>💸 هزینه به تفکیک دسته</h4>${expRing}<div>${expLegend}</div></div>
+  <div class="ring-card"><h4>🎯 میانگین پیشرفت اهداف</h4>${goalRing}</div>
 </div>
 
 <h2>📅 روز به هفته</h2>

@@ -6,7 +6,7 @@ import { todayISO, dateToJalali, formatJalali, toFaDigits } from '../lib/jalali'
 import { goalProgress, type GoalState } from '../lib/goalPlanner'
 import { updateDB, updateGoal } from '../store'
 import { Field } from '../components/Field'
-import { Donut } from '../components/Donut'
+import { RingChart } from '../components/RingChart'
 
 const STATE_COLOR: Record<GoalState, string> = {
   done: 'var(--ok)', ontrack: 'var(--ac)', behind: 'var(--warn)', overdue: 'var(--bad)'
@@ -65,9 +65,9 @@ export default function GoalsView({ db }: { db: DBShape }) {
 
       {goals.length > 0 && (
         <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-          <Donut pct={totalPct} size={96} stroke={10} color={totalPct >= 100 ? 'var(--ok)' : 'var(--ac)'} label="پیشرفت کلی" />
+          <RingChart pct={totalPct} size={96} stroke={10} color={totalPct >= 100 ? 'var(--ok)' : 'var(--ac)'} label="پیشرفت کلی" />
           <p className="note" style={{ flex: 1, minWidth: 200 }}>
-            درصد پیشرفت کلی = مجموع پس‌انداز ÷ مجموع هدفِ همهٔ هدف‌ها. دونات هر هدف جداگانه پایین‌تر نشان داده می‌شود.
+            درصد پیشرفت کلی = مجموع پس‌انداز ÷ مجموع هدفِ همهٔ هدف‌ها. نمودار هر هدف جداگانه پایین‌تر نشان داده می‌شود.
           </p>
         </div>
       )}
@@ -108,7 +108,7 @@ export default function GoalsView({ db }: { db: DBShape }) {
               <button className="btn bad sm" onClick={() => removeGoal(g.id)}>✕</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, margin: '10px 0', flexWrap: 'wrap' }}>
-              <Donut pct={p.pct} size={88} stroke={9.5} color={STATE_COLOR[p.state]} label="پیشرفت" />
+              <RingChart pct={p.pct} size={88} stroke={9.5} color={STATE_COLOR[p.state]} label="پیشرفت" />
               <div className="k" style={{ margin: 0, flex: 1, minWidth: 230 }}>
                 <div><b className={p.state === 'ontrack' || p.state === 'done' ? 'pos' : p.state === 'behind' ? 'warn' : 'neg'}>{toFaDigits(p.pct)}٪</b><span>رسیده به هدف (زمان: {toFaDigits(p.timePct)}٪ گذشته)</span></div>
                 <div><b>{fmtRial(g.savedSoFar, unit)}</b><span>پس‌انداز شده</span></div>

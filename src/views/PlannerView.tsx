@@ -5,19 +5,10 @@ import {
   MONTHS_FA, jalaliToISO, jalaliMonthDays, addMonthsJalali
 } from '../lib/jalali'
 import { weekStartISO } from '../lib/gymEngine'
+import { CATEGORIES } from '../data/categories'
 import { updateDB, addDailyItem, removeDailyItem } from '../store'
 import { Field } from '../components/Field'
-import { Donut } from '../components/Donut'
-
-const CATEGORIES = [
-  { id: 'work', name: 'کار', cls: 'cat-w' },
-  { id: 'gym', name: 'باشگاه', cls: 'cat-g' },
-  { id: 'uni', name: 'دانشگاه', cls: 'cat-u' },
-  { id: 'study', name: 'یادگیری', cls: 'cat-l' },
-  { id: 'family', name: 'خانواده', cls: 'cat-f' },
-  { id: 'health', name: 'تغذیه/سلامت', cls: 'cat-h' },
-  { id: 'rest', name: 'استراحت/خواب', cls: 'cat-r' },
-]
+import { RingChart } from '../components/RingChart'
 
 const DAY_SHORT = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
 
@@ -31,7 +22,8 @@ export default function PlannerView({ db }: { db: DBShape }) {
   const records = (db.planner.records as Record<string, DayRecord>) ?? {}
   const dayRec = records[sel] ?? { done: {} }
   const streak = (db.planner.streak as number) ?? 0
-  // روزهای گذشته فقط-مشاهده‌اند: می‌توان دید چه کارهایی کرده‌ام، ولی دیگر قابل تغییر نیستند
+  // روزهای گذشته هم قابل ویرایش‌اند: فردا می‌آیی و کارهایی که انجام دادی را تیک می‌زنی یا اضافه می‌کنی
+  // تا گزارش کامل بشه — فقط نمی‌تونی به روزهای آینده بری
   const isPast = sel < today
 
   // هر آیتم فقط مخصوص روزِ خودش است — هیچ آیتمی بین روزها مشترک نیست
@@ -67,7 +59,6 @@ export default function PlannerView({ db }: { db: DBShape }) {
   }
 
   const toggle = (id: string) => {
-    if (isPast) return
     const next = { ...dayRec.done, [id]: !dayRec.done[id] }
     updateDB({ planner: { ...db.planner, records: { ...records, [sel]: { done: next } } } })
   }
@@ -130,16 +121,16 @@ export default function PlannerView({ db }: { db: DBShape }) {
           <div>
             <h3>
               {jalaliWeekdayName(j)}، {formatJalali(j)}
-              {isPast && <span className="pill dim">فقط مشاهده — روز گذشته</span>}
+              {isPast && <span className="pill dim">روز گذشته</span>}
               {sel === today && <span className="pill">امروز</span>}
             </h3>
             <span className="note">
               {isPast
-                ? 'این روز گذشته و قفل است — می‌توانی کارهایی که انجام دادی را ببینی، ولی چیزی در آن تغییر نمی‌کند'
+                ? 'روزِ قبل هست — می‌تونی تیک کارهایی که انجام دادی رو بزنی یا برداری، یا آیتم‌هاش رو اضافه کنی تا گزارش کامل بشه'
                 : 'تیک بزن روی کارهایی که انجام دادی — هر روز آیتم‌های خودش را دارد، جدا از روز قبل و بعد'}
             </span>
           </div>
-          <Donut pct={pct} size={96} stroke={10} label={selItems.length ? `${toFaDigits(doneCount)} از ${toFaDigits(selItems.length)} آیتم` : undefined} />
+          <RingChart pct={pct} size={96} stroke={10} label={selItems.length ? `${toFaDigits(doneCount)} از ${toFaDigits(selItems.length)} آیتم` : undefined} />
         </div>
 
         <div className="filterbar" style={{ marginTop: 10, marginBottom: 4 }}>
@@ -158,7 +149,7 @@ export default function PlannerView({ db }: { db: DBShape }) {
               title={formatJalali(dateToJalali(d.dISO))}
               style={{ minWidth: 52, padding: '5px 4px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3 }}
             >
-              <Donut pct={d.pct} size={34} stroke={4.5} centerFont={9} color={d.dISO === sel ? 'var(--ac-fg)' : 'var(--ac)'} />
+              <RingChart pct={d.pct} size={34} stroke={4.5} centerFont={9} color={d.dISO === sel ? 'var(--ac-fg)' : 'var(--ac)'} />
               <span style={{ fontSize: 10 }}>{DAY_SHORT[(isoWeekday(d.dISO) + 1) % 7]}</span>
             </button>
           ))}
@@ -167,23 +158,23 @@ export default function PlannerView({ db }: { db: DBShape }) {
         {selItems.length === 0 && (
           <div className="empty">
             <b>برای این روز آیتمی ثبت نشده</b>
-            {isPast ? 'این روز گذشته و فقط-مشاهده است' : 'از فرم «افزودن آیتم» پایین اضافه کن — آیتم فقط برای همین روز ساخته می‌شود'}
+            {isPast ? 'از فرم «افزودن آیتم» پایین می‌تونی کارهایی که انجام دادی رو برای این روز اضافه کنی' : 'از فرم «افزودن آیتم» پایین اضافه کن — آیتم فقط برای همین روز ساخته می‌شود'}
           </div>
         )}
         {selItems.length > 0 && !records[sel] && isPast && (
-          <p className="note" style={{ marginBottom: 6 }}>در این روز تیکي ثبت نشده — برای مشاهدهٔ همین است، چون روز گذشته قفل است.</p>
+          <p className="note" style={{ marginBottom: 6 }}>در این روز هنوز تیکي ثبت نشده — فردا که اومدی می‌تونی تیک کارهای انجام‌شده رو بزنی.</p>
         )}
         {selItems.map(it => {
           const cat = CATEGORIES.find(c => c.id === it.category)
           const done = !!dayRec.done[it.id]
           return (
-            <label className="row" key={it.id} style={{ opacity: done ? 0.5 : 1, cursor: isPast ? 'default' : 'pointer' }}>
-              <input type="checkbox" checked={done} disabled={isPast} onChange={() => toggle(it.id)} style={{ marginTop: 4 }} />
+            <label className="row" key={it.id} style={{ opacity: done ? 0.5 : 1 }}>
+              <input type="checkbox" checked={done} onChange={() => toggle(it.id)} style={{ marginTop: 4 }} />
               <div style={{ flex: 1 }}>
                 <b style={{ textDecoration: done ? 'line-through' : 'none' }}>{it.title}</b>
                 <div className="note">{cat?.name}{it.time ? ` · ${toFaDigits(it.time)}` : ''}</div>
               </div>
-              {!isPast && <button className="btn bad sm" onClick={e => { e.preventDefault(); removeDailyItem(it.id) }}>✕</button>}
+              <button className="btn bad sm" onClick={e => { e.preventDefault(); removeDailyItem(it.id) }}>✕</button>
             </label>
           )
         })}
@@ -195,11 +186,11 @@ export default function PlannerView({ db }: { db: DBShape }) {
       </div>
 
       <div className="card">
-        <h3>دونات روزانه‌ها — ۷ روز اخیر</h3>
+        <h3>درصد روزانه‌ها — ۷ روز اخیر</h3>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-around', marginTop: 8 }}>
           {last7.map(d => (
             <div key={d.dISO} style={{ textAlign: 'center', width: 76 }}>
-              <Donut pct={d.pct} size={62} stroke={7} centerFont={13} color={d.dISO === today ? 'var(--ac)' : 'var(--cyan)'} />
+              <RingChart pct={d.pct} size={62} stroke={7} centerFont={13} color={d.dISO === today ? 'var(--ac)' : 'var(--cyan)'} />
               <div className="note" style={{ fontSize: 11, marginTop: 4 }}>
                 {DAY_SHORT[(isoWeekday(d.dISO) + 1) % 7]} {toFaDigits(dateToJalali(d.dISO).day)}
                 {d.dISO === today ? ' · امروز' : ''}
@@ -211,12 +202,12 @@ export default function PlannerView({ db }: { db: DBShape }) {
       </div>
 
       <div className="card">
-        <h3>دونات هفته‌ها — ۶ هفتهٔ اخیر</h3>
+        <h3>درصد هفته‌ها — ۶ هفتهٔ اخیر</h3>
         <p className="note">میانگین درصد روزهایی که آیتم داشتند — هفته از شنبه شروع می‌شود</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-around', marginTop: 8 }}>
           {weeks.map(w => (
             <div key={w.key} style={{ textAlign: 'center', width: 88 }}>
-              <Donut pct={w.pct} size={70} stroke={8} color={w.isCurrent ? 'var(--ac)' : 'var(--info)'} centerFont={14} />
+              <RingChart pct={w.pct} size={70} stroke={8} color={w.isCurrent ? 'var(--ac)' : 'var(--info)'} centerFont={14} />
               <div className="note" style={{ fontSize: 11, marginTop: 4 }}>{w.label}{w.isCurrent ? ' · این هفته' : ''}</div>
             </div>
           ))}
@@ -224,12 +215,12 @@ export default function PlannerView({ db }: { db: DBShape }) {
       </div>
 
       <div className="card">
-        <h3>دونات ماه‌ها — ۶ ماه اخیر</h3>
+        <h3>درصد ماه‌ها — ۶ ماه اخیر</h3>
         <p className="note">میانگین درصد روزهایی که آیتم داشتند — بر پایهٔ تقویم شمسی</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-around', marginTop: 8 }}>
           {months.map(m => (
             <div key={m.key} style={{ textAlign: 'center', width: 88 }}>
-              <Donut pct={m.pct} size={70} stroke={8} color={m.isCurrent ? 'var(--ac)' : 'var(--purple)'} centerFont={14} />
+              <RingChart pct={m.pct} size={70} stroke={8} color={m.isCurrent ? 'var(--ac)' : 'var(--purple)'} centerFont={14} />
               <div className="note" style={{ fontSize: 11, marginTop: 4 }}>{m.label}{m.isCurrent ? ' · این ماه' : ''}</div>
             </div>
           ))}
@@ -269,17 +260,9 @@ export default function PlannerView({ db }: { db: DBShape }) {
         </p>
       </div>
 
-      {isPast ? (
-        <div className="card">
-          <h3>🔒 روز گذشته قفل است</h3>
-          <p className="note">
-            این روز فقط برای مشاهده مانده — نه می‌توانی تیکی بزنی، نه آیتمی اضافه یا پاک کنی.
-            برای ثبت کارهای جدید، دکمهٔ «امروز» را بزن و آیتم‌ها را برای همان روز اضافه کن.
-          </p>
-        </div>
-      ) : (
       <div className="card">
         <h3>افزودن آیتم — فقط برای روزِ انتخاب‌شده</h3>
+        {isPast && <p className="help" style={{ marginBottom: 8 }}>این روزِ قبل است — اگر کاری کردی که توش ثبت نشده، از همین فرم برای همین روز اضافه کنش تا گزارش کامل بشه.</p>}
         <Field label="عنوان" help="کاری که می‌خواهی در این روز انجام بدهی">
           <input type="text" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="مثلا: ۱ ساعت مطالعه بلاکچین" />
         </Field>
@@ -296,7 +279,6 @@ export default function PlannerView({ db }: { db: DBShape }) {
           آیتم فقط به روزِ انتخاب‌شدهٔ بالا ({formatJalali(j)}) اضافه می‌شود و در هیچ روزِ دیگری (نه قبل، نه بعد) نمایش داده نمی‌شود. برای روزِ دیگر، آن روز را باز کن و آیتم را دوباره اضافه کن.
         </p>
       </div>
-      )}
     </>
   )
 }
