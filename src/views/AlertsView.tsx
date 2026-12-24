@@ -5,6 +5,8 @@ import { alertsForDay, snooze } from '../lib/reminderEngine'
 import { toICS } from '../lib/ics'
 import { todayISO, formatJalali, dateToJalali } from '../lib/jalali'
 import { updateDB } from '../store'
+import { DatePicker } from '../components/DatePicker'
+import { Field } from '../components/Field'
 
 const SEV_LABEL: Record<string, string> = { info: 'اطلاع', warning: 'هشدار', critical: 'بحرانی' }
 const SEV_CLASS: Record<string, string> = { info: 'sev-info', warning: 'sev-warning', critical: 'sev-critical' }
@@ -90,15 +92,15 @@ export default function AlertsView({ db }: { db: DBShape }) {
 
       <div className="card">
         <h3>افزودن یادآوری</h3>
-        <label className="f"><span>عنوان</span><input type="text" value={title} onChange={e => setTitle(e.target.value)} style={{ maxWidth: 200 }} /></label>
-        <label className="f"><span>تاریخ سررسید</span><input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
-        <label className="f"><span>شدت</span>
+        <Field label="عنوان"><input type="text" value={title} onChange={e => setTitle(e.target.value)} style={{ maxWidth: 260 }} /></Field>
+        <Field label="تاریخ سررسید"><DatePicker value={date} onChange={v => setDate(v)} clearable /></Field>
+        <Field label="شدت">
           <select value={sev} onChange={e => setSev(e.target.value as typeof sev)}>
             <option value="info">اطلاع</option>
             <option value="warning">هشدار</option>
             <option value="critical">بحرانی</option>
           </select>
-        </label>
+        </Field>
         <button className="btn ac" onClick={addRule}>افزودن</button>
       </div>
 

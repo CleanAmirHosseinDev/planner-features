@@ -101,3 +101,59 @@ export function seedProducts(): Product[] {
     { id: 'prod-oven', name: 'فر گازی/برقی', category: 'فر', brand: '', spec: '' },
   ]
 }
+
+// کاتالوگ کامل محصولات برای «استودیوی مقایسهٔ محصولات» — برند، دسته و مدل واقعی
+export const CATALOG_PRODUCTS: Product[] = [
+  // موبایل
+  { id: 'cat-iphone15pro', name: 'آیفون ۱۵ پرو ۲۵۶ گیگ', category: 'موبایل', brand: 'Apple', spec: '256GB' },
+  { id: 'cat-iphone15', name: 'آیفون ۱۵ ۱۲۸ گیگ', category: 'موبایل', brand: 'Apple', spec: '128GB' },
+  { id: 'cat-s24ultra', name: 'گلکسی S24 اولترا ۲۵۶ گیگ', category: 'موبایل', brand: 'Samsung', spec: '256GB' },
+  { id: 'cat-a55', name: 'گلکسی A55 ۵G', category: 'موبایل', brand: 'Samsung', spec: '128GB' },
+  { id: 'cat-xiaomi14', name: 'شیائومی ۱۴', category: 'موبایل', brand: 'Xiaomi', spec: '256GB' },
+  { id: 'cat-pixel8pro', name: 'گوگل پیکسل ۸ پرو', category: 'موبایل', brand: 'Google', spec: '128GB' },
+  // لپ‌تاپ و سیستم
+  { id: 'cat-mba-m3', name: 'مک‌بوک ایر M3 ۱۳ اینچ', category: 'لپ‌تاپ و سیستم', brand: 'Apple', spec: '8GB/256GB' },
+  { id: 'cat-mbp14', name: 'مک‌بوک پرو ۱۴ اینچ M3', category: 'لپ‌تاپ و سیستم', brand: 'Apple', spec: '16GB/512GB' },
+  { id: 'cat-xps13', name: 'لپ‌تاپ Dell XPS 13', category: 'لپ‌تاپ و سیستم', brand: 'Dell', spec: 'Core Ultra 7' },
+  { id: 'cat-pavilion15', name: 'لپ‌تاپ HP Pavilion 15', category: 'لپ‌تاپ و سیستم', brand: 'HP', spec: 'Core i7/16GB' },
+  { id: 'cat-ideapad3', name: 'لپ‌تاپ Lenovo IdeaPad 3', category: 'لپ‌تاپ و سیستم', brand: 'Lenovo', spec: 'Core i5/8GB' },
+  { id: 'cat-rog-g16', name: 'لپ‌تاپ گیمینگ Asus ROG Strix G16', category: 'لپ‌تاپ و سیستم', brand: 'Asus', spec: 'RTX 4060' },
+  { id: 'cat-pc-desktop', name: 'کامپیوتر رومیزی اسمبل‌شده', category: 'لپ‌تاپ و سیستم', brand: 'Custom', spec: 'Ryzen 5 / RTX 4060' },
+  // کالای دیجیتال
+  { id: 'cat-ipad10', name: 'آیپد نسل ۱۰ ۶۴ گیگ', category: 'کالای دیجیتال', brand: 'Apple', spec: 'Wi-Fi 64GB' },
+  { id: 'cat-airpods2', name: 'ایرپادز پرو نسل ۲', category: 'کالای دیجیتال', brand: 'Apple', spec: 'USB-C' },
+  { id: 'cat-watch6', name: 'ساعت گلکسی واچ ۶', category: 'کالای دیجیتال', brand: 'Samsung', spec: '44mm' },
+  { id: 'cat-applewatch9', name: 'اپل واچ سری ۹', category: 'کالای دیجیتال', brand: 'Apple', spec: '45mm' },
+  { id: 'cat-ps5', name: 'پلی‌استیشن ۵ اسلیم', category: 'کالای دیجیتال', brand: 'Sony', spec: 'نسخه دیجیتال' },
+  { id: 'cat-xboxx', name: 'ایکس‌باکس سری X', category: 'کالای دیجیتال', brand: 'Microsoft', spec: '1TB' },
+  { id: 'cat-anker20k', name: 'پاوربانک انکر ۲۰٬۰۰۰', category: 'کالای دیجیتال', brand: 'Anker', spec: '20000mAh' },
+  { id: 'cat-t7ssd', name: 'اس‌اس‌دی سامسونگ T7 ۱ ترابایت', category: 'کالای دیجیتال', brand: 'Samsung', spec: '1TB' },
+  // تلویزیون و صوت
+  { id: 'cat-tv-samy55', name: 'تلویزیون سامسونگ ۵۵ اینچ کریستال', category: 'تلویزیون و صوت', brand: 'Samsung', spec: '55 اینچ 4K' },
+  { id: 'cat-tv-lg55', name: 'تلویزیون ال‌جی ۵۵ اینچ OLED', category: 'تلویزیون و صوت', brand: 'LG', spec: '55 اینچ OLED' },
+  { id: 'cat-tv-sony65', name: 'تلویزیون سونی ۶۵ اینچ براویا', category: 'تلویزیون و صوت', brand: 'Sony', spec: '65 اینچ 4K' },
+  { id: 'cat-jbl-flip6', name: 'اسپیکر بلوتوثی JBL Flip 6', category: 'تلویزیون و صوت', brand: 'JBL', spec: 'قابل حمل' },
+  // لوازم خانگی
+  { id: 'cat-fridge-samy', name: 'یخچال ساید‌بای‌ساید سامسونگ', category: 'لوازم خانگی', brand: 'Samsung', spec: '۸۰۰ لیتر' },
+  { id: 'cat-fridge-lg', name: 'یخچال ساید‌بای‌ساید LG', category: 'لوازم خانگی', brand: 'LG', spec: '۷۹۰ لیتر' },
+  { id: 'cat-washer-lg', name: 'ماشین لباسشویی ۹ کیلویی LG', category: 'لوازم خانگی', brand: 'LG', spec: '9kg' },
+  { id: 'cat-dishwasher-bosch', name: 'ماشین ظرفشویی بوش', category: 'لوازم خانگی', brand: 'Bosch', spec: '۱۴ نفره' },
+  { id: 'cat-dyson-v15', name: 'جاروبرقی دایسون V15', category: 'لوازم خانگی', brand: 'Dyson', spec: 'بدون کیسه' },
+  { id: 'cat-ac18', name: 'کولر گازی ۱۸٬۰۰۰ BTU', category: 'لوازم خانگی', brand: 'Gree', spec: '18000 BTU' },
+  // آشپزخانه
+  { id: 'cat-airfryer-philips', name: 'سرخ‌کن بدون روغن فیلیپس', category: 'آشپزخانه', brand: 'Philips', spec: 'XL 6.2L' },
+  { id: 'cat-stove-bosch', name: 'اجاق گاز ۵ شعله بوش', category: 'آشپزخانه', brand: 'Bosch', spec: '۵ شعله' },
+  { id: 'cat-blender-moulinex', name: 'مخلوط‌کن مولینکس', category: 'آشپزخانه', brand: 'Moulinex', spec: '1000W' },
+  { id: 'cat-tea-arzum', name: 'چای‌ساز آرزوم', category: 'آشپزخانه', brand: 'Arzum', spec: 'دوتکه' },
+  { id: 'cat-espresso-philips', name: 'اسپرسوساز فیلیپس', category: 'آشپزخانه', brand: 'Philips', spec: 'کفی‌ساز' },
+  // خانه و دکور
+  { id: 'cat-rug-12m', name: 'فرش ماشینی ۱۲ متری', category: 'خانه و دکور', brand: 'کاشان', spec: '۱۲ متر' },
+  { id: 'cat-sofa-7', name: 'سرویس مبل ۷ نفره', category: 'خانه و دکور', brand: '—', spec: '۷ نفره' },
+  { id: 'cat-mattress', name: 'تشک طبی دو نفره', category: 'خانه و دکور', brand: 'خوش‌خواب', spec: '۱۶۰×۲۰۰' },
+  { id: 'cat-curtain', name: 'پرده زبرا اتاق‌خواب', category: 'خانه و دکور', brand: '—', spec: '۲×۲.۵ متر' },
+  // پوشاک
+  { id: 'cat-jacket', name: 'کاپشن زمستانی', category: 'پوشاک', brand: '—', spec: 'مردانه' },
+  { id: 'cat-tshirt-nike', name: 'تی‌شرت ورزشی نایک', category: 'پوشاک', brand: 'Nike', spec: 'اورجینال' },
+  { id: 'cat-shoes-nike', name: 'کفش ورزشی نایک', category: 'پوشاک', brand: 'Nike', spec: 'Air Max' },
+  { id: 'cat-jeans', name: 'شلوار جین', category: 'پوشاک', brand: 'Levi’s', spec: 'مردانه' },
+]

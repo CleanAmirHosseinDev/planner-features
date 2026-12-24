@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'سیستم زندگی امیر',
+        name: 'سیستم زندگی',
         short_name: 'سیستم زندگی',
         description: 'برنامه‌ریزی روزانه + مالی خانوار + بازار و کالا',
         lang: 'fa',

@@ -8,6 +8,7 @@ import { weekStartISO } from '../lib/gymEngine'
 import { CATEGORIES } from '../data/categories'
 import { updateDB, addDailyItem, removeDailyItem } from '../store'
 import { Field } from '../components/Field'
+import { DatePicker } from '../components/DatePicker'
 import { RingChart } from '../components/RingChart'
 
 const DAY_SHORT = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج']
@@ -116,7 +117,7 @@ export default function PlannerView({ db }: { db: DBShape }) {
 
   return (
     <>
-      <div className="card" style={{ margin: '0 14px 12px' }}>
+      <div className="card">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
           <div>
             <h3>
@@ -137,7 +138,7 @@ export default function PlannerView({ db }: { db: DBShape }) {
           <button className="btn sm" onClick={() => shift(-1)}>◀ روز قبل</button>
           <button className="btn sm" onClick={() => setSel(today)} disabled={sel === today}>امروز</button>
           <button className="btn sm" onClick={() => shift(1)} disabled={sel === today}>روز بعد ▶</button>
-          <input type="date" value={sel} max={today} onChange={e => { if (e.target.value && e.target.value <= today) setSel(e.target.value) }} style={{ maxWidth: 150 }} />
+          <DatePicker value={sel} max={today} onChange={v => { if (v && v <= today) setSel(v) }} />
         </div>
 
         <div className="filterbar" style={{ marginBottom: 10 }}>
@@ -162,7 +163,7 @@ export default function PlannerView({ db }: { db: DBShape }) {
           </div>
         )}
         {selItems.length > 0 && !records[sel] && isPast && (
-          <p className="note" style={{ marginBottom: 6 }}>در این روز هنوز تیکي ثبت نشده — فردا که اومدی می‌تونی تیک کارهای انجام‌شده رو بزنی.</p>
+          <p className="note" style={{ marginBottom: 6 }}>در این روز هنوز تیکی ثبت نشده — فردا که اومدی می‌تونی تیک کارهای انجام‌شده رو بزنی.</p>
         )}
         {selItems.map(it => {
           const cat = CATEGORIES.find(c => c.id === it.category)

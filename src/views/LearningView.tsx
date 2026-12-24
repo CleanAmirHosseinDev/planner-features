@@ -4,6 +4,7 @@ import type { LearnStatus, LearnTopicState, MockInterview } from '../types'
 import { todayISO, toFaDigits, formatJalali, dateToJalali } from '../lib/jalali'
 import { updateLearning, setTopicState } from '../store'
 import { Field } from '../components/Field'
+import { DatePicker } from '../components/DatePicker'
 import { RingChart } from '../components/RingChart'
 import {
   LEARN_PATHS, STATUS_FA, STATUS_COLORS, getTopicState, topicScore,
@@ -288,7 +289,7 @@ function LogTab({ db }: { db: DBShape }) {
       <div className="card">
         <h3>ثبت فعالیت یادگیری</h3>
         <div className="grid2">
-          <Field label="تاریخ"><input type="date" value={date} max={todayISO()} onChange={e => setDate(e.target.value)} /></Field>
+          <Field label="تاریخ"><DatePicker value={date} max={todayISO()} onChange={v => setDate(v)} /></Field>
           <Field label="مسیر">
             <select value={pathId} onChange={e => pickPath(e.target.value)}>
               {LEARN_PATHS.map(p => <option key={p.id} value={p.id}>{p.ico} {p.name}</option>)}
@@ -382,7 +383,7 @@ function AssessTab({ db }: { db: DBShape }) {
         <h3>🎤 ثبت مصاحبهٔ آزمایشی (CTO + Team Lead)</h3>
         <p className="note">CTO: عمق دانش، معماری و تصمیمات مهندسی · Team Lead: پیاده‌سازی، کدنویسی و حل مسئله. هرکدام ۰ تا ۱۰۰.</p>
         <div className="grid2">
-          <Field label="تاریخ"><input type="date" value={date} onChange={e => setDate(e.target.value)} /></Field>
+          <Field label="تاریخ"><DatePicker value={date} onChange={v => setDate(v)} /></Field>
           <Field label="یادداشت (اختیاری)"><input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="سؤالاتی که جواب ندادی…" /></Field>
           <Field label="نمرهٔ CTO (۰–۱۰۰)"><input type="number" min="0" max="100" value={cto || ''} onChange={e => setCto(+e.target.value || 0)} /></Field>
           <Field label="نمرهٔ Team Lead (۰–۱۰۰)"><input type="number" min="0" max="100" value={lead || ''} onChange={e => setLead(+e.target.value || 0)} /></Field>

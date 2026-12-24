@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CACHE_DIR = path.join(__dirname, 'cache')
-const CACHE_MS = 3 * 24 * 60 * 60 * 1000 // 3 days
+const CACHE_MS = Number(process.env.CACHE_MINUTES || 10) * 60 * 1000 // ۱۰ دقیقه پیش‌فرض (کش تازه)
 const PORT = process.env.PORT ? Number(process.env.PORT) : 8787
 const HOST = process.env.HOST || '127.0.0.1'
 
@@ -66,9 +66,35 @@ async function fetchUpstream(url) {
   }
 }
 
+function deepNumber(obj, depth = 0) {
+  if (depth > 5 || obj == null) return null
+  if (typeof obj === 'number' && Number.isFinite(obj) && obj > 0) return obj
+  if (Array.isArray(obj)) {
+    for (const x of obj) { const n = deepNumber(x, depth + 1); if (n != null) return n }
+    return null
+  }
+  if (typeof obj === 'object') {
+    for (const k of ['value', 'price', 'close', 'last', 'sell', 'rate', 'p']) {
+      const v = obj[k]
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) return v
+      if (typeof v === 'string' && /^[\d.,]+$/.test(v.trim())) {
+        const n = parseFloat(v.replace(/,/g, ''))
+        if (Number.isFinite(n) && n > 0) return n
+      }
+    }
+    for (const v of Object.values(obj)) {
+      const n = deepNumber(v, depth + 1)
+      if (n != null) return n
+    }
+  }
+  return null
+}
+
 // extract a number from upstream response for a given symbol
 function extractValue(payload, url) {
   if (payload.json) {
+    const deep = deepNumber(payload.json)
+    if (deep != null) return deep
     const j = payload.json
     // common shapes: {data:{price}}, {rates:{sym:val}}, {price}, {value}
     if (typeof j === 'number') return j
@@ -100,7 +126,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('access-control-allow-methods', 'GET,OPTIONS')
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return }
 
-  if (u.pathname === '/health') {
+  if (u.pathname === '/health' || u.pathname === '/api/health') {
     res.writeHead(200, { 'content-type': 'application/json' })
     res.end(JSON.stringify({ ok: true, ts: Date.now() }))
     return
@@ -115,7 +141,7 @@ const server = http.createServer(async (req, res) => {
     }
     // allowlist: only known price hosts
     const host = new URL(target).hostname
-    const allowed = ['bonbast.ir', 'okapi.com', 'tgju.org', 'coingecko.com', 'kitco.com', 'api.coingecko.com', 'www.kitco.com']
+    const allowed = ['bonbast.ir', 'okapi.com', 'tgju.org', 'api.tgju.org', 'alanchand.com', 'api.alanchand.com', 'arzdigital.com', 'www.arzdigital.com', 'coingecko.com', 'api.coingecko.com', 'kitco.com', 'www.kitco.com', 'open.er-api.com']
     if (!allowed.some(a => host === a || host.endsWith('.' + a))) {
       res.writeHead(403, { 'content-type': 'application/json' })
       res.end(JSON.stringify({ error: 'host not allowed: ' + host }))
@@ -155,5 +181,5 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   console.log(`[proxy] listening on http://${HOST}:${PORT}`)
   console.log(`[proxy] cache dir: ${CACHE_DIR}`)
-  console.log(`[proxy] allowlist: bonbast.ir, okapi.com, tgju.org, coingecko.com, kitco.com`)
+  console.log(`[proxy] allowlist: bonbast.ir, okapi.com, tgju.org, alanchand.com, arzdigital.com, coingecko.com, kitco.com`)
 })

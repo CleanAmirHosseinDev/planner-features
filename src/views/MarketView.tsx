@@ -1,276 +1,340 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { DBShape } from '../ports/storage'
-import type { PriceQuote, PriceHistoryPoint, Asset, Product } from '../types'
-import { SYMBOLS, RETAIL_SOURCES } from '../data/priceSources'
-import { createProvider } from '../ports/priceProvider'
-import { toFaDigits, dateToJalali, formatJalali } from '../lib/jalali'
-import { fmtRial, rialToToman } from '../lib/money'
-import { arbitrage, type CommodityDef, type ArbitrageResult } from '../lib/arbitrage'
-import { updateDB } from '../store'
-import { Field } from '../components/Field'
+import type { PriceHistoryPoint } from '../types'
+import { SYMBOLS } from '../data/priceSources'
+import { OVERVIEW_SYMBOLS, COMMODITY_CATEGORIES, COMMODITIES } from '../data/commodities'
+import {
+  useQuotes, buildMarketRows, sliceHistory, backfillHistory, historyFreshAt, RANGES,
+  fmtAgo, fmtClock, fmtNum, sourceName,
+  type RangeKey, type MarketRow,
+} from '../lib/marketData'
+import { toFaDigits, dateToJalali, formatJalali, todayISO } from '../lib/jalali'
+import { fmtRial } from '../lib/money'
+import { downloadExcel, openPdfReport, downloadCSV } from '../lib/reportExport'
+import { Icon, type IconName } from '../components/Icon'
+import { QuoteCard } from '../components/QuoteCard'
+import { AreaChart } from '../components/Charts'
+import { toast } from '../components/Toast'
+import ProductStudio from './market/ProductStudio'
+import IranVsGlobal from './market/IranVsGlobal'
+import RelationStudio from './market/RelationStudio'
 
-const provider = createProvider()
+type Section = 'overview' | 'explorer' | 'compare' | 'global' | 'relation'
+
+const SECTIONS: { id: Section; label: string; ico: IconName }[] = [
+  { id: 'overview', label: 'نمای کلی بازار', ico: 'dashboard' },
+  { id: 'explorer', label: 'کاوش کامودیتی', ico: 'layers' },
+  { id: 'compare', label: 'مقایسهٔ محصولات', ico: 'swap' },
+  { id: 'global', label: 'ایران در برابر جهان', ico: 'globe' },
+  { id: 'relation', label: 'رابطهٔ کالا و کامودیتی', ico: 'coins' },
+]
+
+function exportRowsOf(rows: MarketRow[]) {
+  return rows.map(r => ({
+    نماد: r.def.name,
+    کد: r.def.sym,
+    قیمت: r.ok ? Math.round((r.value ?? 0) * 100) / 100 : '—',
+    واحد: r.def.unit,
+    'تغییر ۲۴ ساعته (٪)': r.change24 ?? '—',
+    منبع: r.ok ? sourceName(r.quote.source) : '—',
+    'زمان به‌روزرسانی': r.ok ? new Date(r.quote.ts).toLocaleString('fa-IR') : '—',
+    وضعیت: r.stale ? 'ذخیره‌شده' : r.ok ? 'زنده' : 'ناموجود',
+  }))
+}
 
 export default function MarketView({ db }: { db: DBShape }) {
-  const [quotes, setQuotes] = useState<PriceQuote[]>([])
-  const [loading, setLoading] = useState(false)
-  const [lastFetch, setLastFetch] = useState<number>(0)
-  const unit = (db.settings.unit as 'toman' | 'rial') ?? 'toman'
-  const history = db.priceHistory as Record<string, PriceHistoryPoint[]>
-  const products = (db.products as Product[]) ?? []
-  const assets = (db.assets as Asset[]) ?? []
+  const [section, setSection] = useState<Section>('overview')
+  const { quotes, loading, lastFetch, refresh } = useQuotes()
+  const history = (db.priceHistory ?? {}) as Record<string, PriceHistoryPoint[]>
+  const [histAt, setHistAt] = useState<number>(() => historyFreshAt())
 
-  const doFetch = useCallback(async () => {
-    setLoading(true)
-    const qs = await provider.fetchAll()
-    setQuotes(qs)
-    setLastFetch(Date.now())
-    const h = { ...(db.priceHistory as Record<string, PriceHistoryPoint[]>) }
-    for (const q of qs) {
-      if (q.ok && q.value > 0) {
-        const arr = h[q.symbol] ?? []
-        // dedupe: only add if > 1 hour from last
-        const last = arr[arr.length - 1]
-        if (!last || q.ts - last.ts > 3600000) {
-          arr.push({ ts: q.ts, value: q.value, source: q.source })
-          if (arr.length > 1000) arr.splice(0, arr.length - 1000)
-          h[q.symbol] = arr
-        }
-      }
+  // بارگذاری خودکار تاریخچهٔ واقعی (روزانه + درون‌روزی)
+  useEffect(() => {
+    let alive = true
+    void backfillHistory().then(() => { if (alive) setHistAt(historyFreshAt()) })
+    return () => { alive = false }
+  }, [])
+
+  const rows = useMemo(
+    () => buildMarketRows(quotes, history, SYMBOLS.map(s => s.sym)),
+    [quotes, history]
+  )
+  const rowMap = useMemo(() => {
+    const m: Record<string, MarketRow> = {}
+    for (const r of rows) m[r.def.sym] = r
+    return m
+  }, [rows])
+
+  const okCount = rows.filter(r => r.ok && !r.stale).length
+  const staleCount = rows.filter(r => r.stale).length
+  const usdRate = rowMap['usd']?.ok ? rowMap['usd'].value : null
+
+  const doRefresh = async () => {
+    await refresh()
+    await backfillHistory(true)
+    setHistAt(historyFreshAt())
+    if (quotes.some(q => q.ok)) toast('نرخ‌ها و تاریخچهٔ بازار به‌روزرسانی شد')
+    else toast('دریافت نرخ زنده ناموفق بود؛ مقادیر ذخیره‌شده نمایش داده می‌شود', 'warn')
+  }
+
+  const exportMarket = async (kind: 'excel' | 'pdf' | 'csv') => {
+    const data = exportRowsOf(rows)
+    const file = `market-prices-${todayISO()}`
+    if (kind === 'excel') {
+      await downloadExcel(data, 'نرخ‌ها', `${file}.xlsx`)
+      toast('خروجی اکسل نرخ‌ها آماده شد')
+    } else if (kind === 'csv') {
+      downloadCSV(data, `${file}.csv`)
+      toast('خروجی CSV نرخ‌ها آماده شد')
+    } else {
+      const ok = openPdfReport({
+        title: 'گزارش نرخ‌های بازار',
+        subtitle: `منابع: نرخ‌آرا، نرخ‌سنج، Iran Market (TGJU)، CoinGecko — ${toFaDigits(okCount)} نرخ زنده`,
+        kpis: OVERVIEW_SYMBOLS.filter(s => rowMap[s]?.ok).map(s => ({
+          label: rowMap[s].def.name,
+          value: `${fmtNum(rowMap[s].value ?? 0, (rowMap[s].value ?? 0) >= 1000 ? 0 : 2)} ${rowMap[s].def.unit}`,
+        })),
+        sections: [
+          { title: 'جدول کامل نرخ‌ها', headers: Object.keys(data[0] ?? { پیام: '' }), rows: data.map(r => Object.values(r) as (string | number)[]) },
+        ],
+        footerNote: 'نرخ‌ها زنده و از منابع عمومی بازار هستند؛ در صورت قطع دسترسی، آخرین مقدار ذخیره‌شده نمایش داده می‌شود.',
+      })
+      if (!ok) toast('مرورگر اجازهٔ باز کردن پنجرهٔ چاپ را نداد', 'warn')
     }
-    updateDB({ priceHistory: h })
-    setLoading(false)
-  }, [db.priceHistory])
-
-  useEffect(() => { void doFetch() }, [doFetch])
-
-  // arbitrage state
-  const [arItem, setArItem] = useState('')
-  const [arDate, setArDate] = useState('')
-  const [arPrice, setArPrice] = useState(0)
-  const [arCom, setArCom] = useState('gold24')
-  const [arNow, setArNow] = useState(0)
-  const [arResult, setArResult] = useState<ArbitrageResult | null>(null)
-  const [arHistory, setArHistory] = useState<{ ts: number; value: number; gainPct: number }[]>([])
-
-  const comNow = quotes.find(q => q.symbol === arCom && q.ok)
-  const comPriceNow = comNow ? comNow.value : arNow
-
-  const runArb = () => {
-    if (!arItem || !arDate || arPrice <= 0) return
-    const def: CommodityDef = {
-      symbol: arCom,
-      name: SYMBOLS.find(s => s.sym === arCom)?.name ?? arCom,
-      unit: ''
-    }
-    const hist = history[arCom] ?? []
-    const purchaseTs = new Date(arDate).getTime()
-    // find closest history point to purchase date
-    const atPurchase = hist.length
-      ? hist.reduce((best, p) =>
-          Math.abs(p.ts - purchaseTs) < Math.abs(best.ts - purchaseTs) ? p : best
-        ).value
-      : arPrice // fallback: assume same as purchase price
-    const res = arbitrage({
-      purchasedItem: arItem,
-      purchaseDateISO: arDate,
-      purchasePriceToman: arPrice,
-      commodity: def,
-      commodityPriceAtPurchaseToman: atPurchase,
-      commodityPriceNowToman: comPriceNow
-    })
-    setArResult(res)
-    // build history P&L curve
-    const qty = arPrice / atPurchase
-    const curve = hist
-      .filter(p => p.ts >= purchaseTs)
-      .map(p => ({
-        ts: p.ts,
-        value: p.value,
-        gainPct: atPurchase > 0 ? Math.round(((qty * p.value - arPrice) / arPrice) * 100) : 0
-      }))
-    if (comPriceNow > 0) curve.push({ ts: Date.now(), value: comPriceNow, gainPct: res.gainPct })
-    setArHistory(curve)
   }
 
   return (
     <>
-      <div className="nav">
-        <button className="on">نرخ‌ها</button>
-        <button onClick={() => document.getElementById('arb')?.scrollIntoView()}>آرбитраژ</button>
-        <button onClick={() => document.getElementById('prod')?.scrollIntoView()}>کالا</button>
-      </div>
-
-      <div className="card">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3>بازار و نرخ‌ها</h3>
-          <div>
-            <button className="btn sm" onClick={() => void doFetch()} disabled={loading}>{loading ? 'در حال…' : '↻ به‌روزرسانی'}</button>
-            {lastFetch > 0 && <span className="note" style={{ marginInlineStart: 8 }}>آخرین: {new Date(lastFetch).toLocaleTimeString('fa-IR')}</span>}
+      <div className="market-top">
+        <div>
+          <h3 style={{ fontSize: 19, margin: 0 }}>داشبورد تحلیل بازار</h3>
+          <p className="note">
+            نرخ‌ها از چند منبع ایرانی و جهانی به‌صورت زنده و با جایگزینی خودکار دریافت می‌شوند: نرخ‌آرا، نرخ‌سنج، Iran Market (TGJU) و CoinGecko.
+            تاریخچهٔ واقعی (روزانه و درون‌روزی) به‌صورت خودکار بارگذاری می‌شود.
+            {histAt > 0 && <> آخرین بارگذاری تاریخچه: {fmtAgo(histAt)}.</>}
+          </p>
+        </div>
+        <div className="btn-row">
+          <div className="market-status">
+            <span><span className={`dot ${okCount > 0 ? '' : 'off'}`} />{toFaDigits(okCount)} نرخ زنده</span>
+            {staleCount > 0 && <span>{toFaDigits(staleCount)} نرخ ذخیره‌شده</span>}
+            {lastFetch > 0 && <span>آخرین دریافت: {toFaDigits(new Date(lastFetch).toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' }))}</span>}
           </div>
+          <button className="btn ac" onClick={() => void doRefresh()} disabled={loading}>
+            {loading ? <span className="spinner" /> : <Icon name="refresh" size={16} />}
+            {loading ? 'در حال دریافت…' : 'به‌روزرسانی نرخ‌ها'}
+          </button>
+          <button className="btn sm" onClick={() => void exportMarket('excel')} title="خروجی اکسل نرخ‌ها"><Icon name="download" size={14} /> اکسل</button>
+          <button className="btn sm" onClick={() => void exportMarket('csv')} title="خروجی CSV">CSV</button>
+          <button className="btn sm" onClick={() => void exportMarket('pdf')} title="خروجی PDF"><Icon name="report" size={14} /> PDF</button>
         </div>
-        <p className="help">مقادیر از چند منبع (okapi, coingecko, bonbast, tgju, kitco) با fallback. اگر همه افتاد، آخرین مقدار کش ۳روزه نمایش داده می‌شود.</p>
-        <table style={{ marginTop: 8 }}>
-          <tr><th>نماد</th><th>قیمت</th><th>واحد</th><th>منبع</th><th>وضعیت</th></tr>
-          {SYMBOLS.map(s => {
-            const q = quotes.find(x => x.symbol === s.sym)
-            return (
-              <tr key={s.sym}>
-                <td>{s.name}</td>
-                <td className="mono">{q && q.ok ? toFaDigits(Math.round(q.value).toLocaleString('en-US')) : '—'}</td>
-                <td>{s.unit}</td>
-                <td>{q?.source ?? '—'}</td>
-                <td>{q ? (q.ok ? <span className="pos">✓</span> : <span className="neg">✗</span>) : <span className="warn">…</span>}</td>
-              </tr>
-            )
-          })}
-        </table>
       </div>
 
-      <div className="card" id="arb">
-        <h3>ماشین‌حساب آرбитраژ (اگر… می‌خریدم)</h3>
-        <p className="help">مثال: یخچال ۱۴۹ میلیون در شهریور ۱۴۰۵ خریدم. اگر همان پول طلا می‌خریدم، از آن تاریخ تا امروز چقدر سود/ضرر بودم؟ نمودار P&L از تاریخ خرید تا امروز را می‌بینید.</p>
-        <Field label="کالای خریداری‌شده" help="نام کالا (مثلا یخچال LG، ماشین لباسشویی بوش)">
-          <input type="text" value={arItem} onChange={e => setArItem(e.target.value)} placeholder="یخچال LG" />
-        </Field>
-        <Field label="تاریخ خرید" help="متقویم میلادی؛ سیستم به شمسی تبدیل می‌کند">
-          <input type="date" value={arDate} onChange={e => setArDate(e.target.value)} />
-        </Field>
-        <Field label="قیمت خرید (تومان)" help="مبلغی که برای این کالا پرداخت کردی">
-          <input type="number" value={arPrice || ''} onChange={e => setArPrice(+e.target.value || 0)} placeholder="149000000" />
-        </Field>
-        <Field label="کامودیتی جایگزین" help="اگر به‌جای این کالا، فلان دارایی را می‌خریدم">
-          <select value={arCom} onChange={e => setArCom(e.target.value)}>
-            {SYMBOLS.filter(s => ['gold24','gold18','silver','usd','tether','btc','eth','coin-imami','oz-gold','oz-silver'].includes(s.sym)).map(s => (
-              <option key={s.sym} value={s.sym}>{s.name}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="قیمت کامودیتی الان (تومان/واحد)" help="اگر قیمت زنده در بالا نبود، دستی وارد کن">
-          <input type="number" value={arNow || ''} onChange={e => setArNow(+e.target.value || 0)} placeholder={comNow ? String(Math.round(comNow.value)) : ''} />
-        </Field>
-        <button className="btn ac" style={{ marginTop: 8 }} onClick={runArb}>محاسبه + نمودار</button>
-        {arResult && (
-          <>
-            <div className="k" style={{ margin: '10px 0 0' }}>
-              <div><b>{fmtRial(arResult.commodityValueNow, unit)}</b><span>ارزش کامودیتی الان</span></div>
-              <div><b className={arResult.gainPct >= 0 ? 'pos' : 'neg'}>{toFaDigits(arResult.gainPct)}٪</b><span>سود از تاریخ خرید تا امروز</span></div>
-              <div><b>{fmtRial(arResult.netComparison, unit)}</b><span>مقایسهٔ خالص با کالای فعلی</span></div>
-              <div><b>{arResult.winner}</b><span>برنده</span></div>
-            </div>
-            {arHistory.length > 1 && <PnLChart data={arHistory} />}
-            {arHistory.length <= 1 && (
-              <p className="note">برای نمایش نمودار P&L، نیاز به دادهٔ قیمت تاریخی دارید. هر بار که «به‌روزرسانی» می‌زنید، یک نقطه در تاریخچه ذخیره می‌شود. بعد از چند روز/هفته نمودار پر می‌شود.</p>
-            )}
-          </>
-        )}
+      <div className="seg" role="tablist">
+        {SECTIONS.map(s => (
+          <button key={s.id} role="tab" aria-selected={section === s.id} className={section === s.id ? 'on' : ''} onClick={() => setSection(s.id)}>
+            <Icon name={s.ico} size={16} /> {s.label}
+          </button>
+        ))}
       </div>
 
-      <div className="card" id="prod">
-        <h3>مقایسهٔ قیمت کالا بین کشورها</h3>
-        <p className="help">نام و مشخصات کالا را می‌دهید، ما بر اساس هر کامودیتی/ارز، قیمت را از فروشگاه‌های مختلف می‌گیریم، مقایسه و به تومان تبدیل می‌کنیم. فعلا قیمت‌ها دستی وارد می‌شوند (خرید مستقیم از سایت‌های خارجی نیاز به VPN دارد).</p>
-        <ProductCompare products={products} quotes={quotes} unit={unit} />
-      </div>
-
-      {assets.length > 0 && (
-        <div className="card">
-          <h3>دارایی‌های ثبت‌شده</h3>
-          <table>
-            <tr><th>نام</th><th>مقدار</th><th>ارزش</th><th>تاریخ</th></tr>
-            {assets.map(a => (
-              <tr key={a.id}><td>{a.name}</td><td>{toFaDigits(a.quantity)} {a.unit}</td><td>{fmtRial(a.valueAt, unit)}</td><td>{formatJalali(dateToJalali(a.date))}</td></tr>
-            ))}
-          </table>
-        </div>
+      {section === 'overview' && (
+        <MarketOverview rows={rows} rowMap={rowMap} loading={loading} usdRate={usdRate} />
       )}
+      {section === 'explorer' && (
+        <CommodityExplorer rows={rows} loading={loading} usdRate={usdRate} />
+      )}
+      {section === 'compare' && <ProductStudio db={db} rows={rows} />}
+      {section === 'global' && <IranVsGlobal db={db} rows={rows} />}
+      {section === 'relation' && <RelationStudio db={db} rows={rows} />}
     </>
   )
 }
 
-function PnLChart({ data }: { data: { ts: number; value: number; gainPct: number }[] }) {
-  const W = 340, H = 140
-  const n = data.length
-  if (n < 2) return null
-  const maxPct = Math.max(...data.map(d => Math.abs(d.gainPct)), 1)
-  const pts = data.map((d, i) => {
-    const x = 10 + (i / (n - 1)) * (W - 20)
-    const y = H / 2 - (d.gainPct / maxPct) * (H / 2 - 10)
-    return { x, y, d }
-  })
-  const path = pts.map((p, i) => (i === 0 ? `M${p.x},${p.y}` : `L${p.x},${p.y}`)).join(' ')
-  const area = `${path} L${pts[pts.length-1].x},${H/2} L${pts[0].x},${H/2} Z`
-  const first = pts[0], last = pts[pts.length - 1]
-  return (
-    <div style={{ marginTop: 12 }}>
-      <p className="note">روند سود/ضرر از تاریخ خرید تا امروز ({formatJalali(dateToJalali(new Date(first.d.ts).toISOString().slice(0,10)))} تا {formatJalali(dateToJalali(new Date(last.d.ts).toISOString().slice(0,10)))})</p>
-      <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', marginTop: 6 }}>
-        <line x1="0" y1={H/2} x2={W} y2={H/2} stroke="var(--bd)" strokeDasharray="4 4" />
-        <path d={area} fill={last.d.gainPct >= 0 ? 'var(--ring)' : 'rgba(248,113,113,0.1)'} />
-        <path d={path} fill="none" stroke={last.d.gainPct >= 0 ? 'var(--ok)' : 'var(--bad)'} strokeWidth="2" />
-        <circle cx={last.x} cy={last.y} r="3" fill={last.d.gainPct >= 0 ? 'var(--ok)' : 'var(--bad)'} />
-        <text x={last.x} y={last.y - 8} fontSize="10" fill="var(--tx)" textAnchor="end">{toFaDigits(last.d.gainPct)}٪</text>
-        <text x="4" y="12" fontSize="9" fill="var(--dim)">+{toFaDigits(maxPct)}٪</text>
-        <text x="4" y={H-4} fontSize="9" fill="var(--dim)">-{toFaDigits(maxPct)}٪</text>
-      </svg>
-    </div>
-  )
-}
+function FormulaCard({ rowMap }: { rowMap: Record<string, MarketRow> }) {
+  const oz = rowMap['oz-gold']; const g18 = rowMap['gold18']; const g24 = rowMap['gold24']
+  const usdRow = rowMap['usd']; const bourse = rowMap['bourse']; const eur = rowMap['eur']
+  const ozUsd = oz?.ok ? oz.value : null
+  const usd = usdRow?.ok ? usdRow.value : null
+  const gramsPerOz = 31.1035
+  const ozToman = ozUsd != null && usd != null ? ozUsd * usd : null
+  const fair24 = ozToman != null ? ozToman / gramsPerOz : null
+  const fair18 = fair24 != null ? fair24 * (18 / 24) : null
+  const market18 = g18?.ok ? g18.value : null
+  const market24 = g24?.ok ? g24.value : null
+  const bubble18 = fair18 != null && market18 != null ? ((market18 - fair18) / fair18) * 100 : null
+  const bubble24 = fair24 != null && market24 != null ? ((market24 - fair24) / fair24) * 100 : null
+  const eurFromUsd = eur?.ok && eur.value != null && usd ? eur.value / usd : null
+  const bourseUsd = bourse?.ok && bourse.value != null && usd ? bourse.value / usd : null
+  const bourseGold = bourse?.ok && bourse.value != null && market24 ? bourse.value / market24 : null
 
-function ProductCompare({ products, quotes, unit }: { products: Product[]; quotes: PriceQuote[]; unit: 'toman'|'rial' }) {
-  const [pid, setPid] = useState('')
-  const [prices, setPrices] = useState<Record<string, { price: number; cur: string }>>({})
-  const usd = quotes.find(q => q.symbol === 'usd' && q.ok)?.value ?? 0
-  const fxRate: Record<string, number> = { USD: usd, EUR: usd * 0.92, JPY: usd / 155, CNY: usd / 7.2, IRR: 10 }
+  const pct = (v: number | null) => v == null ? '—' : `${v > 0 ? '+' : ''}${toFaDigits(v.toFixed(1))}٪`
+  const tom = (v: number | null) => v == null ? '—' : fmtRial(Math.round(v) * 10, 'toman')
 
-  const rows = Object.entries(prices).map(([sid, p]) => {
-    const src = RETAIL_SOURCES.find(r => r.id === sid)
-    if (!src) return null
-    const rate = fxRate[p.cur] ?? 1
-    const toman = Math.round(p.price * rate)
-    return { sid, name: src.name, country: src.country, cur: p.cur, foreign: p.price, toman }
-  }).filter(Boolean) as { sid: string; name: string; country: string; cur: string; foreign: number; toman: number }[]
-
-  const min = rows.length ? Math.min(...rows.map(r => r.toman)) : 0
-  const [prodName, setProdName] = useState('')
-  const [prodSpec, setProdSpec] = useState('')
-  const [prodCat, setProdCat] = useState('')
+  const rowsUi: { label: string; formula: string; value: string; tone?: string }[] = [
+    { label: 'ارزش یک اونس طلا به تومان', formula: 'اونس جهانی ($) × دلار آزاد', value: tom(ozToman) },
+    { label: 'طلای ۲۴ عیار از انس جهانی', formula: 'اونس ($) × دلار ÷ ۳۱٫۱۰۳۵', value: `${tom(fair24)} / گرم` },
+    { label: 'طلای ۱۸ عیار از انس جهانی', formula: 'طلای ۲۴ × ۱۸ ÷ ۲۴ (۰٫۷۵)', value: `${tom(fair18)} / گرم` },
+    { label: 'حباب طلای ۱۸ عیار (بازار − واقعی)', formula: '(بازار − واقعی) ÷ واقعی × ۱۰۰', value: pct(bubble18), tone: bubble18 != null && bubble18 > 0 ? 'neg' : 'pos' },
+    { label: 'حباب طلای ۲۴ عیار', formula: '(بازار − واقعی) ÷ واقعی × ۱۰۰', value: pct(bubble24), tone: bubble24 != null && bubble24 > 0 ? 'neg' : 'pos' },
+    { label: 'یورو از دلار', formula: 'یورو آزاد ÷ دلار آزاد', value: eurFromUsd == null ? '—' : `${fmtNum(eurFromUsd, 4)} دلار` },
+    { label: 'شاخص کل بورس به دلار', formula: 'شاخص بورس ÷ دلار آزاد', value: bourseUsd == null ? '—' : `${fmtNum(bourseUsd, 0)} دلار` },
+    { label: 'شاخص کل بورس به گرم طلای ۲۴', formula: 'شاخص بورس ÷ طلای ۲۴ (گرم)', value: bourseGold == null ? '—' : `${fmtNum(bourseGold, 2)} گرم طلا` },
+  ]
 
   return (
-    <div style={{ marginTop: 10 }}>
-      <Field label="نام کالا" help="مثلا: تلویزیون سونی ۵۵ اینچ">
-        <input type="text" value={prodName} onChange={e => setProdName(e.target.value)} placeholder="تلویزیون سونی 55" />
-      </Field>
-      <Field label="مشخصات" help="اندازه، مدل، ظرفیت…">
-        <input type="text" value={prodSpec} onChange={e => setProdSpec(e.target.value)} placeholder='55" 4K' />
-      </Field>
-      <Field label="دسته" help="یخچال، تلویزیون، گوشی، ماشین…">
-        <input type="text" value={prodCat} onChange={e => setProdCat(e.target.value)} placeholder="تلویزیون" />
-      </Field>
-      <Field label="از فهرست محصولات (اختیاری)" help="محصولات پیش‌فرض یا ثبت‌شده">
-        <select value={pid} onChange={e => setPid(e.target.value)} style={{ maxWidth: 200 }}>
-          <option value="">— انتخاب —</option>
-          {products.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select>
-      </Field>
-      <button className="btn sm" style={{ marginTop: 6 }} onClick={() => {
-        const entry = RETAIL_SOURCES[Math.floor(Math.random() * RETAIL_SOURCES.length)]
-        setPrices(prev => ({ ...prev, [entry.id]: { price: 0, cur: entry.currency } }))
-      }}>+ افزودن فروشگاه</button>
-      {Object.keys(prices).length > 0 && (
-        <table style={{ marginTop: 8 }}>
-          <tr><th>فروشگاه</th><th>کشور</th><th>قیمت</th><th>ارز</th><th>معادل تومان</th></tr>
-          {rows.map(r => (
-            <tr key={r.sid}>
-              <td>{r.name}</td>
-              <td>{r.country}</td>
-              <td className="mono">{toFaDigits(Math.round(r.foreign).toLocaleString('en-US'))}</td>
-              <td>{r.cur}</td>
-              <td className={r.toman === min ? 'pos' : ''}>{r.toman > 0 ? fmtRial(rialToToman(r.toman) * 10, unit) : '—'}{r.toman === min ? ' ← ارزان‌ترین' : ''}</td>
-            </tr>
-          ))}
+    <div className="card" style={{ marginTop: 16 }}>
+      <h3><Icon name="coins" size={18} /> فرمول‌ها و روابط بازار <span className="pill dim">اونس جهانی · طلای داخلی · دلار · بورس</span></h3>
+      <p className="note">روابط بر پایهٔ نرخ‌های زندهٔ همین صفحه محاسبه می‌شوند؛ با تغییر نرخ دلار، اونس یا شاخص بورس، مقادیر بلافاصله تغییر می‌کنند.</p>
+      <div className="table-wrap" style={{ marginTop: 10 }}>
+        <table className="market-table">
+          <thead>
+            <tr><th>شاخص</th><th>فرمول</th><th>مقدار زنده</th></tr>
+          </thead>
+          <tbody>
+            {rowsUi.map(r => (
+              <tr key={r.label}>
+                <td>{r.label}</td>
+                <td className="mono" style={{ opacity: 0.85 }}>{r.formula}</td>
+                <td className={`mono ${r.tone ?? ''}`}>{r.value}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
-      )}
-      <p className="help" style={{ marginTop: 8 }}>فروشگاه‌ها: {RETAIL_SOURCES.map(r => r.name).join('، ')}</p>
+      </div>
+      <p className="help" style={{ marginTop: 8 }}>
+        نکته: حباب مثبت یعنی قیمت بازار داخلی بالاتر از ارزش ذاتی طلا بر اساس انس جهانی و دلار است. شاخص بورس بر حسب «واحد» و از TGJU خوانده می‌شود.
+      </p>
     </div>
   )
 }
+
+function MarketOverview({ rowMap, rows, loading, usdRate }: {
+  rows: MarketRow[]
+  rowMap: Record<string, MarketRow>
+  loading: boolean
+  usdRate: number | null
+}) {
+  const [selected, setSelected] = useState('usd')
+  const [range, setRange] = useState<RangeKey>('1M')
+  const sel = rowMap[selected] ?? rows[0]
+  const current = sel?.ok && sel.value != null ? { ts: sel.quote.ts, value: sel.value } : null
+  let points = sel ? sliceHistory(sel.history, range, current) : []
+  let rangeNote = ''
+  if (sel && range === '24H' && points.length < 2) {
+    const fb = sliceHistory(sel.history, '7D', current)
+    if (fb.length >= 2) {
+      points = fb
+      rangeNote = 'دادهٔ درون‌روزی ۲۴ ساعته برای این نماد موجود نیست؛ نمودار ۷ روز اخیر نمایش داده شده است.'
+    }
+  }
+  const liveCards = OVERVIEW_SYMBOLS.map(s => rowMap[s]).filter(Boolean)
+
+  return (
+    <>
+      <div className="quote-grid" style={{ marginBottom: 16 }}>
+        {loading && liveCards.length === 0
+          ? OVERVIEW_SYMBOLS.map(s => <div key={s} className="skeleton" style={{ height: 186, borderRadius: 'var(--r-lg)' }} />)
+          : liveCards.map(r => (
+            <QuoteCard key={r.def.sym} row={r} active={selected === r.def.sym} onClick={() => setSelected(r.def.sym)} usdRate={usdRate} />
+          ))}
+      </div>
+
+      <div className="card">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <div>
+            <h3 style={{ margin: 0 }}><Icon name="chart" size={18} /> نمودار تاریخی — {sel?.def.name ?? '—'}</h3>
+            <p className="note">
+              {sel?.ok && sel.value != null
+                ? <>قیمت فعلی: <b className="mono">{fmtNum(sel.value, sel.value >= 1000 ? 0 : 2)} {sel.def.unit}</b> · آخرین به‌روزرسانی: {fmtClock(sel.quote.ts)} ({fmtAgo(sel.quote.ts)}) · منبع: {sourceName(sel.quote.source)}</>
+                : 'قیمت زنده در دسترس نیست'}
+            </p>
+          </div>
+          <div className="chip-row">
+            {RANGES.map(r => (
+              <button key={r.key} className={'chip' + (range === r.key ? ' on' : '')} onClick={() => setRange(r.key)}>{r.label}</button>
+            ))}
+          </div>
+        </div>
+        {rangeNote && <p className="help" style={{ color: 'var(--warn)' }}>{rangeNote}</p>}
+        <AreaChart
+          points={points.map(p => ({ ts: p.ts, value: p.value }))}
+          height={230}
+          color={sel && sel.change24 != null && sel.change24 < 0 ? 'var(--bad)' : 'var(--ok)'}
+          formatValue={v => fmtNum(v, v >= 1000 ? 0 : 2)}
+          emptyHint={`برای بازهٔ «${RANGES.find(r => r.key === range)?.label}» حداقل دو نقطهٔ تاریخی لازم است. تاریخچه به‌صورت خودکار از منابع بارگذاری می‌شود؛ چند لحظه بعد دوباره امتحان کن یا «به‌روزرسانی نرخ‌ها» را بزن.`}
+        />
+        {points.length >= 2 && (
+          <p className="help" style={{ marginTop: 8 }}>
+            بازهٔ نمایش: {formatJalali(dateToJalali(new Date(points[0].ts).toISOString().slice(0, 10)))} تا {formatJalali(dateToJalali(new Date(points[points.length - 1].ts).toISOString().slice(0, 10)))} · تعداد نقاط: {toFaDigits(points.length)}
+          </p>
+        )}
+        <p className="help" style={{ marginTop: 6 }}>
+          تاریخچهٔ روزانه از نرخ‌آرا و Iran Market (TGJU) و نقاط درون‌روزی ۲۴ ساعته از نرخ‌سنج و CoinGecko بارگذاری می‌شود. درصد تغییر ۲۴ ساعته از همین داده‌ها محاسبه می‌شود.
+        </p>
+      </div>
+
+      <FormulaCard rowMap={rowMap} />
+    </>
+  )
+}
+
+function CommodityExplorer({ rows, loading, usdRate }: {
+  rows: MarketRow[]
+  loading: boolean
+  usdRate: number | null
+}) {
+  const [cat, setCat] = useState('precious')
+  const rowMap = useMemo(() => {
+    const m: Record<string, MarketRow> = {}
+    for (const r of rows) m[r.def.sym] = r
+    return m
+  }, [rows])
+  const items = COMMODITIES.filter(c => c.category === cat)
+  const activeCat = COMMODITY_CATEGORIES.find(c => c.id === cat)!
+
+  return (
+    <>
+      <div className="cat-cards">
+        {COMMODITY_CATEGORIES.map(c => {
+          const count = COMMODITIES.filter(x => x.category === c.id).length
+          return (
+            <button key={c.id} className={'cat-card' + (cat === c.id ? ' on' : '')} onClick={() => setCat(c.id)}>
+              <span className="cat-ico"><Icon name={c.icon as IconName} size={17} /></span>
+              <span>
+                <b>{c.nameFa}</b>
+                <small>{c.nameEn}{count > 0 ? ` · ${toFaDigits(count)} کالا` : ''}</small>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="card">
+        <div className="page-head" style={{ marginBottom: 8 }}>
+          <div>
+            <h3><Icon name="layers" size={18} /> {activeCat.nameFa} <span className="pill dim">{activeCat.nameEn}</span></h3>
+            <p className="note">{activeCat.description} — همهٔ کالاها نرخ زندهٔ واقعی از منابع متصل دارند و در صورت خطای یک منبع، از منبع جایگزین خوانده می‌شوند.</p>
+          </div>
+        </div>
+        {items.length === 0 ? (
+          <div className="empty">
+            <div className="empty-ico"><Icon name="globe" size={20} /></div>
+            <b>کالایی در این دسته نیست</b>
+            دستهٔ دیگری را انتخاب کن.
+          </div>
+        ) : (
+          <div className="quote-grid">
+            {items.map(c => {
+              const r = rowMap[c.symbol]
+              if (!r) return null
+              return <QuoteCard key={c.symbol} row={r} usdRate={usdRate} />
+            })}
+          </div>
+        )}
+        {loading && items.length > 0 && <p className="note" style={{ marginTop: 10 }}>در حال دریافت نرخ‌های زنده…</p>}
+      </div>
+    </>
+  )
+}
+

@@ -1104,7 +1104,7 @@ export function bodyAnalysis(measurements: Measurement[], goal: string): string 
   const dwai = a.waist != null && b.waist != null ? b.waist - a.waist : undefined
   if (dw != null) parts.push('وزن ' + (dw >= 0 ? '+' : '') + fmt(dw) + ' کیلو')
   if (da != null) parts.push('دور بازو ' + (da >= 0 ? '+' : '') + fmt(da) + ' سانتی‌متر')
-  if (dwai != null) parts.push('دور کمر ' + (Math.abs(dwai) < 0.5 ? 'تقریبا‌ً ثابت مانده' : (dwai >= 0 ? '+' : '') + fmt(dwai) + ' سانتی‌متر'))
+  if (dwai != null) parts.push('دور کمر ' + (Math.abs(dwai) < 0.5 ? 'تقریباً ثابت مانده' : (dwai >= 0 ? '+' : '') + fmt(dwai) + ' سانتی‌متر'))
   let concl = ''
   if (goal === 'bulking' && dw != null && dw > 0 && dwai != null && dwai < 0.5) concl = ' این تغییرات می‌تواند با افزایش وزن همراه با رشد عضلانی سازگار باشد، اما به‌تنهایی رشد عضله را اثبات نمی‌کند.'
   if (goal === 'bulking' && dw != null && dw > 0 && dwai != null && dwai > 1) concl = ' وزن و کمر هر دو بالا رفته؛ احتمال ترکیب رشد عضله + چربی. پروتئین و کالری را کنترل و تمرینات شکم را جدی بگیر.'

@@ -50,6 +50,16 @@ export interface DailyItem {
   date?: string // ISO — روزِ مالکِ آیتم؛ آیتم فقط در همین روز نمایش داده می‌شود (آیتم‌های قدیمیِ بدونِ date در بارگذاری به امروز منتقل می‌شوند)
 }
 
+export interface ProductPriceEntry {
+  id: string
+  productId: string
+  storeId: string
+  price: number
+  currency: string
+  unit: string
+  updatedAt: string
+}
+
 export interface DBShape {
   transactions: unknown[]
   loans: unknown[]
@@ -63,6 +73,7 @@ export interface DBShape {
   stickyNotes: StickyNote[]
   notebook: NotebookEntry[]
   creditReports: CreditReport[]
+  productPrices: ProductPriceEntry[]
   dailyTemplate: DailyItem[]
   gym: GymData
   gymTest: GymTest[]
@@ -76,7 +87,7 @@ export interface DBShape {
 export const DEFAULT_HOUSEHOLD: HouseholdConfig = {
   mode: 'hybrid',
   members: [
-    { id: 'amir', name: 'امیر', incomeMonthly: 0 },
+    { id: 'amir', name: 'من', incomeMonthly: 0 },
     { id: 'spouse', name: 'همسر', incomeMonthly: 0 }
   ],
   splitMethod: 'income-proportional'
@@ -111,6 +122,7 @@ export const EMPTY_DB: DBShape = {
   stickyNotes: [],
   notebook: [],
   creditReports: [],
+  productPrices: [],
   dailyTemplate: [],
   gym: EMPTY_GYM,
   gymTest: [],

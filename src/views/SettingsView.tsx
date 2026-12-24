@@ -3,10 +3,13 @@ import type { DBShape } from '../ports/storage'
 import { exportJSON, importJSON, updateDB } from '../store'
 import { useTheme } from '../hooks/useTheme'
 import { Field } from '../components/Field'
+import { DatePicker } from '../components/DatePicker'
+import { toast } from '../components/Toast'
 
 export default function SettingsView({ db }: { db: DBShape }) {
   const [theme, toggleTheme] = useTheme()
   const s = db.settings ?? {}
+  const [userName, setUserName] = useState((s.userName as string) ?? '')
   const [inflation, setInflation] = useState((s.inflation as number) ?? 0.8)
   const [unit, setUnit] = useState<'toman' | 'rial'>((s.unit as 'toman' | 'rial') ?? 'toman')
   const [dsrTarget, setDsrTarget] = useState((s.dsrTarget as number) ?? 36)
@@ -57,9 +60,9 @@ export default function SettingsView({ db }: { db: DBShape }) {
     reader.onload = async () => {
       try {
         await importJSON(String(reader.result))
-        alert('وارد شد ✓')
+        toast('داده‌ها با موفقیت وارد شد')
       } catch (e) {
-        alert('فایل نامعتبر: ' + String(e))
+        toast('فایل نامعتبر: ' + String(e), 'error')
       }
     }
     reader.readAsText(f)
@@ -73,6 +76,9 @@ export default function SettingsView({ db }: { db: DBShape }) {
           <span>تم</span>
           <button className="btn" onClick={toggleTheme}>{theme === 'dark' ? '🌙 تیره' : '☀️ روشن'}</button>
         </div>
+        <Field label="نام نمایشی (اختیاری)" help="در نوار کناری و کنار آواتار نمایش داده می‌شود. اگر خالی باشد «کاربر» نشان داده می‌شود.">
+          <input type="text" value={userName} onChange={e => setUserName(e.target.value)} onBlur={() => save({ userName: userName.trim() })} placeholder="مثلاً: کاربر" style={{ maxWidth: 240 }} />
+        </Field>
       </div>
 
       <div className="card">
@@ -136,7 +142,7 @@ export default function SettingsView({ db }: { db: DBShape }) {
       <div className="card">
         <h3>باشگاه / فیتنس</h3>
         <Field label="تاریخ شروع دورهٔ تمرینی" help="برای محاسبهٔ هفته‌ها و روند (مثلا ۱ آذر)">
-          <input type="date" value={gStartDate} onChange={e => setGStartDate(e.target.value)} />
+          <DatePicker value={gStartDate} onChange={v => setGStartDate(v)} clearable placeholder="انتخاب تاریخ شروع" />
         </Field>
         <Field label="وزن هدف (kg)" help="هدف نهایی دوره — برای هشدار روند وزن">
           <input type="number" step="0.5" value={gTarget || ''} onChange={e => setGTarget(+e.target.value || 0)} placeholder="مثلا ۷۵" />
@@ -149,7 +155,7 @@ export default function SettingsView({ db }: { db: DBShape }) {
           <input type="checkbox" id="gRemindTest" checked={gRemindTest} onChange={e => setGRemindTest(e.target.checked)} />
           <label htmlFor="gRemindTest" style={{ fontSize: 13 }}>یادآوری آزمایش دوره‌ای (هر ۸–۱۲ هفته)</label>
         </div>
-        <Field label="یادداشت پزشک (اختیاری)" help="مثلا‌ً: دوز‌ها، زمان PCT، هشدارهای خاص">
+        <Field label="یادداشت پزشک (اختیاری)" help="مثلاً: دوز‌ها، زمان PCT، هشدارهای خاص">
           <textarea value={gPhys} onChange={e => setGPhys(e.target.value)} placeholder="نکاتی که پزشک گفته…" style={{ minHeight: 60 }} />
         </Field>
         <button className="btn ac" style={{ marginTop: 10 }} onClick={saveGym}>ذخیرهٔ تنظیمات باشگاه</button>

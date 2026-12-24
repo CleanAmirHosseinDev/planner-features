@@ -4,6 +4,8 @@ import { buildWeeklyStats, weeklyReportHTML } from '../lib/weeklyReport'
 import { todayISO, toFaDigits } from '../lib/jalali'
 import { fmtRial } from '../lib/money'
 import { RingChart } from '../components/RingChart'
+import { toast } from '../components/Toast'
+import { downloadWorkbook, downloadCSV } from '../lib/reportExport'
 
 const STATE_FA: Record<string, string> = {
   done: 'رسیده ✓', ontrack: 'در مسیر', behind: 'عقب', overdue: 'مهلت گذشته'
@@ -15,13 +17,57 @@ export default function ReportView({ db }: { db: DBShape }) {
   const unit = (db.settings.unit as 'toman' | 'rial') ?? 'toman'
   const stats = useMemo(() => buildWeeklyStats(db, off, today), [db, off, today])
 
+  const exportRows = () => {
+    const summary = [
+      { 'شاخص': 'میانگین انجام برنامه (٪)', 'مقدار': stats.planner.avgPct ?? '—' },
+      { 'شاخص': 'آیتم انجام‌شده', 'مقدار': stats.planner.totalDone },
+      { 'شاخص': 'کل آیتم‌ها', 'مقدار': stats.planner.totalCount },
+      { 'شاخص': 'جلسه باشگاه', 'مقدار': stats.gym.sessionCount },
+      { 'شاخص': 'حجم تمرینی', 'مقدار': stats.gym.vol },
+      { 'شاخص': 'رعایت وعده‌ها (٪)', 'مقدار': stats.gym.mealsPct ?? '—' },
+      { 'شاخص': 'آمادگی تمرینی (٪)', 'مقدار': stats.gym.recAvg ?? '—' },
+      { 'شاخص': 'ورودی مالی (تومان)', 'مقدار': Math.round(stats.finance.income / 10) },
+      { 'شاخص': 'خروجی مالی (تومان)', 'مقدار': Math.round(stats.finance.expense / 10) },
+      { 'شاخص': 'تراز هفته (تومان)', 'مقدار': Math.round(stats.finance.net / 10) },
+      { 'شاخص': 'تعداد تراکنش', 'مقدار': stats.finance.count },
+    ]
+    const days = stats.days.map(dd => ({
+      'روز': dd.weekday,
+      'تاریخ': dd.date,
+      'برنامه (٪)': dd.plannerPct ?? '—',
+      'باشگاه': dd.sessionDone ? 'انجام شد' : dd.sessionPlanned ? 'انجام نشد' : 'استراحت',
+      'حجم': dd.vol || '—',
+      'وعده‌ها (٪)': dd.mealsPct ?? '—',
+      'آمادگی (٪)': dd.rec ?? '—',
+    }))
+    const cats = stats.finance.categories.map(cc => ({ 'دسته': cc.name, 'مبلغ (تومان)': Math.round(cc.amount / 10) }))
+    const goals = stats.goals.map(gg => ({ 'هدف': gg.title, 'پیشرفت (٪)': gg.pct, 'پس‌انداز شده (تومان)': Math.round(gg.saved / 10), 'مبلغ هدف (تومان)': Math.round(gg.target / 10), 'وضعیت': STATE_FA[gg.state] }))
+    return { summary, days, cats, goals }
+  }
+
+  const exportExcel = async () => {
+    const r = exportRows()
+    await downloadWorkbook([
+      { name: 'خلاصه', rows: r.summary },
+      { name: 'روزها', rows: r.days },
+      { name: 'هزینه‌ها', rows: r.cats },
+      { name: 'اهداف', rows: r.goals },
+    ], `weekly-report-${stats.week.startISO}.xlsx`)
+    toast('خروجی اکسل گزارش هفتگی آماده شد')
+  }
+
+  const exportCSV = () => {
+    downloadCSV(exportRows().days, `weekly-report-${stats.week.startISO}.csv`)
+    toast('خروجی CSV گزارش هفتگی آماده شد')
+  }
+
   const exportPDF = () => {
     const now = new Date()
     const gen = `${toFaDigits(now.getDate())}/${toFaDigits(now.getMonth() + 1)}/${toFaDigits(now.getFullYear())} ${toFaDigits(String(now.getHours()).padStart(2, '0'))}:${toFaDigits(String(now.getMinutes()).padStart(2, '0'))}`
     const html = weeklyReportHTML(stats, unit, gen)
     const w = window.open('', '_blank')
     if (!w) {
-      alert('مرورگر اجازهٔ باز کردن پنجرهٔ جدید نداد.Popup را مجاز کن و دوباره بزن.')
+      toast('مرورگر اجازهٔ باز کردن پنجرهٔ جدید نداد. پاپ‌آپ را مجاز کن و دوباره بزن.', 'warn')
       return
     }
     w.document.open()
@@ -35,7 +81,7 @@ export default function ReportView({ db }: { db: DBShape }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           <div>
             <h3>گزارش هفتگی — {stats.week.label}</h3>
-            <span className="note">امار کلی از برنامه، باشگاه، مالی و اهداف — هر هفته جداگانه</span>
+            <span className="note">آمار کلی از برنامه، باشگاه، مالی و اهداف — هر هفته جداگانه</span>
           </div>
           <div className="filterbar" style={{ marginBottom: 0 }}>
             <button className="btn sm" onClick={() => setOff(off - 1)}>◀ هفته قبل</button>
@@ -49,7 +95,11 @@ export default function ReportView({ db }: { db: DBShape }) {
           <div><b>{toFaDigits(stats.gym.vol)}</b><span>حجم تمرینی</span></div>
           <div><b className={stats.finance.net >= 0 ? 'pos' : 'neg'}>{fmtRial(stats.finance.net, unit)}</b><span>تراز مالی هفته</span></div>
         </div>
-        <button className="btn ac" style={{ marginTop: 12 }} onClick={exportPDF}>🖨 خروجی PDF گزارش هفتگی</button>
+        <div className="btn-row" style={{ marginTop: 12 }}>
+          <button className="btn ac" onClick={exportPDF}>🖨 خروجی PDF گزارش هفتگی</button>
+          <button className="btn" onClick={() => void exportExcel()}>⬇ خروجی اکسل (Excel)</button>
+          <button className="btn" onClick={exportCSV}>⬇ خروجی CSV</button>
+        </div>
         <p className="help" style={{ marginTop: 6 }}>
           در پنجرهٔ باز شده «چاپ / ذخیرهٔ PDF» را بزن. روی آیفون: Share ← Print ← Save as PDF.
         </p>

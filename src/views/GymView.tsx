@@ -4,7 +4,9 @@ import type { GymExercise, SessionRecord, Measurement, Recovery, GymTest } from 
 import { toFaDigits, todayISO, dateToJalali, formatJalali, jalaliWeekdayName, jalaliToISO, addDaysISO, isoWeekday } from '../lib/jalali'
 import { updateDB, updateGym, patchSession } from '../store'
 import { Field } from '../components/Field'
+import { DatePicker } from '../components/DatePicker'
 import { RingChart } from '../components/RingChart'
+import { toast } from '../components/Toast'
 import {
   MINI, MEALS_GYM, MEALS_REST,
   SUPPLEMENTS, INJECTIONS, buildSession, recomputeSession,
@@ -72,7 +74,7 @@ function DateNav({ sel, setSel, hasData }: { sel: string; setSel: (d: string) =>
         <button className="btn sm" onClick={() => shift(-1)}>◀ روز قبل</button>
         <button className="btn sm" onClick={() => setSel(today)} disabled={sel === today}>امروز</button>
         <button className="btn sm" onClick={() => shift(1)} disabled={sel === today}>روز بعد ▶</button>
-        <input type="date" value={sel} max={today} onChange={e => { if (e.target.value && e.target.value <= today) setSel(e.target.value) }} style={{ maxWidth: 150 }} />
+        <DatePicker value={sel} max={today} onChange={v => { if (v && v <= today) setSel(v) }} />
         <b style={{ fontSize: 13 }}>{jalaliWeekdayName(j)}، {formatJalali(j)}</b>
         {sel !== today && <span className="pill dim">بازبینی روز قبل</span>}
       </div>
@@ -682,7 +684,7 @@ function SuppTab({ db }: { db: DBShape }) {
       </div>
 
       <div className="card">
-        <h3>الگوی تزریق (پیشنهادی — حتما‌ً با پزشک نهایی کن)</h3>
+        <h3>الگوی تزریق (پیشنهادی — حتماً با پزشک نهایی کن)</h3>
         <table>
           <tr><th>ترکیب</th><th>الگو</th><th>روز/ساعت</th><th>دوز</th><th>نکته</th></tr>
           {(g.injections.length ? g.injections : INJECTIONS).map((s, i) => (
@@ -744,10 +746,10 @@ function TestsTab({ db }: { db: DBShape }) {
       if (parsed.length) {
         setItems(parsed)
       } else {
-        alert('متن قابل‌شناسایی از PDF استخراج نشد (احتمالا‌ً PDF تصویر/اسکن است). لطفا‌ً نتایج را دستی وارد کن.')
+        toast('متن قابل‌شناسایی از PDF استخراج نشد (احتمالاً PDF تصویر/اسکن است). لطفاً نتایج را دستی وارد کن.', 'warn')
       }
     } catch (e) {
-      alert('خواندن PDF ناموفق بود: ' + String(e))
+      toast('خواندن PDF ناموفق بود: ' + String(e), 'error')
     } finally {
       setBusy(false)
     }
@@ -755,7 +757,7 @@ function TestsTab({ db }: { db: DBShape }) {
 
   const save = () => {
     const valid = items.filter(i => i.value > 0)
-    if (!valid.length) { alert('حداقل یک نتیجه‌ای که مقدار دارد وارد کن.') ; return }
+    if (!valid.length) { toast('حداقل یک نتیجه‌ای که مقدار دارد وارد کن.', 'warn') ; return }
     const t: GymTest = { id: 'test-' + Date.now(), date, kind, items: valid, pdfName: undefined, note: note || undefined }
     updateDB({ gymTest: [t, ...tests] })
     setItems(refs.map(r => ({ name: r.name, value: 0, unit: r.unit })))
@@ -774,7 +776,7 @@ function TestsTab({ db }: { db: DBShape }) {
           <button className={'btn sm' + (kind === 'other' ? ' ac' : '')} onClick={() => switchKind('other')}>سایر</button>
           <button className={'btn sm' + (busy ? '' : '')} onClick={() => fileRef.current?.click()} disabled={busy}>{busy ? 'در حال خواندن…' : '📄 آپلود PDF'}</button>
           <input ref={fileRef} type="file" accept="application/pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) void onPdf(f); e.target.value = '' }} />
-          <input type="date" value={date} onChange={e => setDate(e.target.value)} />
+          <DatePicker value={date} onChange={v => setDate(v)} />
         </div>
       </div>
 
@@ -798,7 +800,7 @@ function TestsTab({ db }: { db: DBShape }) {
           })}
           {kind === 'other' && <tr><td className="n" colSpan={5}>برای «سایر» فقط تاریخ/نوت ثبت می‌شود؛ شاخص‌های مرجع خون/ادرار را استفاده کن.</td></tr>}
         </table>
-        <Field label="یادداشت (اختیاری)"><input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="مثلا‌ً: قبل از شروع دوره" style={{ maxWidth: 320 }} /></Field>
+        <Field label="یادداشت (اختیاری)"><input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="مثلاً: قبل از شروع دوره" style={{ maxWidth: 320 }} /></Field>
         <button className="btn ac" style={{ marginTop: 10 }} onClick={save}>＋ ذخیرهٔ این آزمایش</button>
       </div>
 

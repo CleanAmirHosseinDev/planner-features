@@ -6,6 +6,7 @@ import { todayISO, dateToJalali, formatJalali, toFaDigits } from '../lib/jalali'
 import { goalProgress, type GoalState } from '../lib/goalPlanner'
 import { updateDB, updateGoal } from '../store'
 import { Field } from '../components/Field'
+import { DatePicker } from '../components/DatePicker'
 import { RingChart } from '../components/RingChart'
 
 const STATE_COLOR: Record<GoalState, string> = {
@@ -81,7 +82,7 @@ export default function GoalsView({ db }: { db: DBShape }) {
           <input type="number" value={amt || ''} onChange={e => setAmt(+e.target.value || 0)} placeholder="1000000000" />
         </Field>
         <Field label="مهلت" help="تاریخ می‌خواهید به این هدف برسید">
-          <input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} />
+          <DatePicker value={deadline} min={today} onChange={v => setDeadline(v)} placeholder="انتخاب مهلت" />
         </Field>
         <Field label="اولویت" help="۱ = مهم‌ترین">
           <input type="number" value={prio} onChange={e => setPrio(+e.target.value || 1)} min={1} style={{ maxWidth: 60 }} />
@@ -91,7 +92,7 @@ export default function GoalsView({ db }: { db: DBShape }) {
       </div>
 
       {goals.length === 0 && (
-        <div className="empty"><b>هنوز هدفی ثبت نشده</b>یک هدف مالی بساز تا درصد پیشرفتشی اینجا ببینی</div>
+        <div className="empty"><b>هنوز هدفی ثبت نشده</b>یک هدف مالی بساز تا درصد پیشرفت‌اش اینجا ببینی</div>
       )}
 
       {goals.map(g => {

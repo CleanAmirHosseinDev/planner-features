@@ -28,6 +28,23 @@ export async function exportRows(rows: Row[], name: string, filename: string) {
   XLSX.writeFile(wb, filename)
 }
 
+/** خروجی اکسل چند شیتی */
+export async function exportSheets(sheets: { name: string; rows: Row[] }[], filename: string) {
+  const XLSX = await getXLSX()
+  let wb: ReturnType<XLSXMod['utils']['book_new']> | null = null
+  for (const s of sheets) {
+    const ws = XLSX.utils.json_to_sheet(s.rows.length ? s.rows : [{ پیام: 'داده‌ای ثبت نشده' }])
+    if (!wb) {
+      wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31))
+    } else {
+      XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31))
+    }
+  }
+  if (!wb) return
+  XLSX.writeFile(wb, filename)
+}
+
 export function txRow(t: { date: string; title: string; category: string; direction: 'in' | 'out'; amount: number; person: string; recurrence?: string }): Row {
   return {
     date: t.date,

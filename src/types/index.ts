@@ -127,6 +127,7 @@ export interface PriceQuote {
   ts: number // epoch ms
   ok: boolean
   error?: string
+  change24?: number | null
 }
 
 export interface PriceHistoryPoint {

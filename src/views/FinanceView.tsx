@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import type { DBShape, CreditReport, CreditLoan } from '../ports/storage'
 import type { Loan, Transaction, Asset, Account, Person } from '../types'
-import { fmtRial, fmtMillion, tomanToRial } from '../lib/money'
+import { fmtRial, tomanToRial } from '../lib/money'
 import { todayISO, dateToJalali, formatJalali, toFaDigits, currentMonthIndex, MONTHS_FA, jalaliMonthDays, jalaliWeekday } from '../lib/jalali'
 import { miToISO, txsInMonth, dashboard } from '../lib/dashboardEngine'
 import { payoffPlan, type PayoffPlan } from '../lib/loanEngine'
@@ -11,9 +11,11 @@ import { parseCreditReport, buildCreditReport, toLoansFromCredit, parseExcel } f
 import { extractPdfText } from '../lib/gymEngine'
 import { members, splitShared, memberMonthReport, sharedPoolStatus } from '../lib/householdEngine'
 import { exportMonthlyReport, exportRows, txRow } from '../lib/excelExport'
+import { downloadCSV } from '../lib/reportExport'
 import { updateDB, addCreditReport, addAsset, addAccount, updateAccount, removeAccount, updateAsset, removeAsset, setHousehold } from '../store'
 import { useFilter, type Col } from '../components/useFilter'
 import { Field } from '../components/Field'
+import { toast } from '../components/Toast'
 
 type Sub = 'dash' | 'accounts' | 'household' | 'loans' | 'assets' | 'calendar' | 'budget' | 'tx' | 'report' | 'credit'
 type PersonFilter = 'all' | 'amir' | 'spouse' | 'shared'
@@ -39,10 +41,10 @@ export default function FinanceView({ db }: { db: DBShape }) {
   )
 
   const personBar = (
-    <div className="filterbar" style={{ margin: '0 14px 10px' }}>
+    <div className="filterbar" style={{ margin: '0 0 12px' }}>
       <select value={person} onChange={e => setPerson(e.target.value as PersonFilter)}>
         <option value="all">همه</option>
-        <option value="amir">امیر</option>
+        <option value="amir">من</option>
         <option value="spouse">همسر</option>
         <option value="shared">مشترک</option>
       </select>
@@ -64,6 +66,7 @@ export default function FinanceView({ db }: { db: DBShape }) {
 }
 
 function Dash({ db, unit, inf, person }: { db: DBShape; unit: 'toman'|'rial'; inf: number; person: PersonFilter }) {
+  const alt = (rialAmount: number) => fmtRial(rialAmount, unit === 'toman' ? 'rial' : 'toman')
   const txs = (db.transactions as Transaction[]) ?? []
   const loans = (db.loans as Loan[]) ?? []
   const assets = (db.assets as Asset[]) ?? []
@@ -74,13 +77,13 @@ function Dash({ db, unit, inf, person }: { db: DBShape; unit: 'toman'|'rial'; in
   const monthlyDebt = loans.filter(l => !l.isGuarantee && l.paidInstallments < l.totalInstallments).reduce((s, l) => s + l.installment, 0)
   const dsrVal = d.income > 0 ? Math.round(monthlyDebt / d.income * 100) : 0
   const flows = monthFlows(txs, mi, 3)
-  const personLabel = person === 'all' ? 'همه' : person === 'amir' ? 'امیر' : 'همسر'
+  const personLabel = person === 'all' ? 'همه' : person === 'amir' ? 'من' : 'همسر'
   return (
     <>
       <div className="card">
         <h3>وضعیت مالی — {formatJalali(j)}</h3>
         <div className="k">
-          <div><b className={d.net >= 0 ? 'pos' : 'neg'}>{fmtMillion(d.netWorth, unit)}</b><span>دارایی خالص (Net Worth)</span></div>
+          <div><b className={d.net >= 0 ? 'pos' : 'neg'}>{fmtRial(d.netWorth, unit)}</b><span>دارایی خالص (Net Worth) · معادل: {alt(d.netWorth)}</span></div>
           <div><b className="pos">{fmtRial(d.income, unit)}</b><span>درآمد این ماه</span></div>
           <div><b className="neg">{fmtRial(d.expense, unit)}</b><span>هزینه این ماه</span></div>
           <div><b className={d.net >= 0 ? 'pos' : 'neg'}>{fmtRial(d.net, unit)}</b><span>تراز ماه</span></div>
@@ -128,6 +131,7 @@ function Dash({ db, unit, inf, person }: { db: DBShape; unit: 'toman'|'rial'; in
 }
 
 function Loans({ loans, unit, plan, setPlan }: { loans: Loan[]; unit: 'toman'|'rial'; plan: PayoffPlan|null; setPlan: (p: PayoffPlan|null)=>void }) {
+  const alt = (rialAmount: number) => fmtRial(rialAmount, unit === 'toman' ? 'rial' : 'toman')
   const [extra, setExtra] = useState(0)
   const [strat, setStrat] = useState<'avalanche'|'snowball'|'current'>('avalanche')
   const cols: Col<Loan>[] = [
@@ -194,7 +198,7 @@ function Loans({ loans, unit, plan, setPlan }: { loans: Loan[]; unit: 'toman'|'r
           <div style={{ marginTop: 10 }}>
             <div className="k" style={{ margin: '8px 0' }}>
               <div><b>{formatJalali(dateToJalali(plan.payoffDateISO))}</b><span>تسویهٔ کامل</span></div>
-              <div><b>{fmtMillion(plan.totalInterest, unit)}</b><span>سود کل (تخمینی)</span></div>
+              <div><b>{fmtRial(plan.totalInterest, unit)}</b><span>سود کل (تخمینی) · معادل: {alt(plan.totalInterest)}</span></div>
             </div>
             <p className="note">ترتیب پرداخت: {plan.order.map(id => loans.find(l => l.id === id)?.name).filter(Boolean).join(' ← ')}</p>
           </div>
@@ -282,6 +286,7 @@ function previewFrom(res: { loans: CreditLoan[]; guaranties: CreditLoan[] }): Pr
 }
 
 function CreditReports({ db }: { db: DBShape }) {
+  const unit = (db.settings.unit as 'toman' | 'rial') ?? 'toman'
   const reports = (db.creditReports as CreditReport[]) ?? []
   const [person, setPerson] = useState<'amir' | 'spouse'>('spouse')
   const [text, setText] = useState('')
@@ -302,9 +307,9 @@ function CreditReports({ db }: { db: DBShape }) {
         t = await new Promise<string>(res => { reader.onload = () => res(String(reader.result)); reader.readAsText(f) })
       }
       setText(t)
-      if (!t.trim()) alert('متن قابل‌استخراجی از فایل پیدا نشد (برای PDF فقط نمونه‌های دیجیتال، نه اسکن).')
+      if (!t.trim()) toast('متن قابل‌استخراجی از فایل پیدا نشد (برای PDF فقط نمونه‌های دیجیتال، نه اسکن).', 'warn')
     } catch (e) {
-      alert('خواندن فایل ناموفق بود: ' + String(e))
+      toast('خواندن فایل ناموفق بود: ' + String(e), 'error')
     } finally {
       setBusy(false)
     }
@@ -328,12 +333,12 @@ function CreditReports({ db }: { db: DBShape }) {
   return (
     <>
       <div className="card">
-        <h3>گزارش اعتبارسنجی (همسر/امیر)</h3>
-        <p className="help">فایل گزارش اعتباری بانک را آپلود کن (PDF / Excel / CSV / TXT / JSON) یا متنش را بچسبان. سیستم وام‌ها، ضمانت‌ها، قسط، روز سررسات و بانک را تشخیص می‌دهد و به لیست وام‌ها اضافه می‌کند. شمارهٔ ملی/حساب ذخیره نمی‌شود؛ فقط مبالغ و بانک.</p>
+        <h3>گزارش اعتبارسنجی</h3>
+        <p className="help">فایل گزارش اعتباری بانک را آپلود کن (PDF / Excel / CSV / TXT / JSON) یا متنش را بچسبان. سیستم وام‌ها، ضمانت‌ها، قسط، روز سررسید و بانک را تشخیص می‌دهد و به لیست وام‌ها اضافه می‌کند. شمارهٔ ملی/حساب ذخیره نمی‌شود؛ فقط مبالغ و بانک.</p>
         <Field label="فرد" help="گزارش به نام کیه؟">
           <select value={person} onChange={e => setPerson(e.target.value as 'amir'|'spouse')}>
             <option value="spouse">همسر</option>
-            <option value="amir">امیر</option>
+            <option value="amir">من</option>
           </select>
         </Field>
         <Field label="فایل گزارش" help="PDF، Excel (xlsx/xls)، CSV، TXT یا JSON">
@@ -362,9 +367,9 @@ function CreditReports({ db }: { db: DBShape }) {
               {preview.map((p, i) => (
                 <tr key={i}>
                   <td>{p.bank || '—'}</td><td className="n">{p.name}</td>
-                  <td className="mono">{fmtMillion(p.inst)}</td><td className="mono">{p.day ? toFaDigits(p.day) : '—'}</td>
+                  <td className="mono">{fmtRial(p.inst, unit)}</td><td className="mono">{p.day ? toFaDigits(p.day) : '—'}</td>
                   <td className="mono">{p.total ? toFaDigits(p.total) : '—'}</td><td className="mono">{p.paid ? toFaDigits(p.paid) : '—'}</td>
-                  <td className="mono">{fmtMillion(p.bal)}</td><td className="n">{p.end || '—'}</td>
+                  <td className="mono">{fmtRial(p.bal, unit)}</td><td className="n">{p.end || '—'}</td>
                 </tr>
               ))}
             </table>
@@ -380,7 +385,7 @@ function CreditReports({ db }: { db: DBShape }) {
           {reports.map((r, i) => (
             <div key={i} className="row">
               <div style={{ flex: 1 }}>
-                <b>{r.person === 'spouse' ? 'همسر' : 'امیر'}</b>
+                <b>{r.person === 'spouse' ? 'همسر' : 'من'}</b>
                 <div className="note">{toFaDigits(r.loans.length)} وام · {toFaDigits(r.guaranties.length)} ضمانت · {r.parsedAt}{r.fileName ? ` · ${r.fileName}` : ''}</div>
               </div>
             </div>
@@ -393,6 +398,7 @@ function CreditReports({ db }: { db: DBShape }) {
 
 /* ============================ Accounts ============================ */
 function Accounts({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
+  const alt = (rialAmount: number) => fmtRial(rialAmount, unit === 'toman' ? 'rial' : 'toman')
   const accounts = db.accounts ?? []
   const [name, setName] = useState('')
   const [type, setType] = useState<Account['type']>('bank')
@@ -407,7 +413,7 @@ function Accounts({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
   return (
     <>
       <div className="k">
-        <div><b>{fmtMillion(total, unit)}</b><span>مجموع موجودی حساب‌ها</span></div>
+        <div><b>{fmtRial(total, unit)}</b><span>مجموع موجودی حساب‌ها · معادل: {alt(total)}</span></div>
         <div><b>{toFaDigits(accounts.length)}</b><span>تعداد حساب</span></div>
       </div>
       <div className="card">
@@ -417,7 +423,7 @@ function Accounts({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
           <div key={a.id} className="row">
             <div style={{ flex: 1 }}>
               <b>{a.name}</b>
-              <div className="note">{a.type === 'bank' ? 'بانک' : a.type === 'cash' ? 'نقد' : 'کیف‌پولی'} · {person === 'shared' ? 'مشترک' : a.person === 'amir' ? 'امیر' : 'همسر'}</div>
+              <div className="note">{a.type === 'bank' ? 'بانک' : a.type === 'cash' ? 'نقد' : 'کیف‌پولی'} · {person === 'shared' ? 'مشترک' : a.person === 'amir' ? 'من' : 'همسر'}</div>
             </div>
             <input type="number" value={Math.round(a.balance / 10)} onChange={e => updateAccount(a.id, { balance: tomanToRial(+e.target.value || 0) })} style={{ width: 120, textAlign: 'center' }} />
             <span className="note">تومان</span>
@@ -434,7 +440,7 @@ function Accounts({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
           <Field label="موجودی (تومان)"><input type="number" value={balance || ''} onChange={e => setBalance(+e.target.value || 0)} /></Field>
           <Field label="مالک">
             <select value={person} onChange={e => setPerson(e.target.value as Person)}>
-              <option value="shared">مشترک</option><option value="amir">امیر</option><option value="spouse">همسر</option>
+              <option value="shared">مشترک</option><option value="amir">من</option><option value="spouse">همسر</option>
             </select>
           </Field>
         </div>
@@ -506,8 +512,8 @@ function Household({ db, unit, mi }: { db: DBShape; unit: 'toman'|'rial'; mi: nu
       <div className="card">
         <h3>صندوق مشترک (اضطراری)</h3>
         <div className="k">
-          <div><b>{fmtMillion(pool.current, unit)}</b><span>موجودی فعلی</span></div>
-          <div><b>{fmtMillion(pool.target, unit)}</b><span>هدف</span></div>
+          <div><b>{fmtRial(pool.current, unit)}</b><span>موجودی فعلی</span></div>
+          <div><b>{fmtRial(pool.target, unit)}</b><span>هدف</span></div>
           <div><b className={pool.pct >= 100 ? 'pos' : 'warn'}>{toFaDigits(pool.pct)}٪</b><span>درصد تکمیل</span></div>
           <div><b>{toFaDigits(pool.monthsCoverage)} ماه</b><span>پوشش هزینهٔ ضروری</span></div>
         </div>
@@ -581,6 +587,7 @@ function Calendar({ loans, txs, mi }: { loans: Loan[]; txs: Transaction[]; mi: n
 
 /* ============================ Assets ============================ */
 function Assets({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
+  const alt = (rialAmount: number) => fmtRial(rialAmount, unit === 'toman' ? 'rial' : 'toman')
   const assets = (db.assets as Asset[]) ?? []
   const [name, setName] = useState('')
   const [type, setType] = useState<Asset['type']>('gold24')
@@ -595,13 +602,13 @@ function Assets({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
   }
   return (
     <>
-      <div className="k"><div><b>{fmtMillion(total, unit)}</b><span>مجموع ارزش دارایی‌ها</span></div><div><b>{toFaDigits(assets.length)}</b><span>تعداد</span></div></div>
+      <div className="k"><div><b>{fmtRial(total, unit)}</b><span>مجموع ارزش دارایی‌ها · معادل: {alt(total)}</span></div><div><b>{toFaDigits(assets.length)}</b><span>تعداد</span></div></div>
       <div className="card">
         <h3>دارایی‌ها (طلا، ارز، خودرو، ملک، سرمایه‌گذاری…)</h3>
         {assets.length === 0 && <p className="note">هنوز دارایی‌ای ثبت نشده.</p>}
         {assets.map(a => (
           <div key={a.id} className="row">
-            <div style={{ flex: 1 }}><b>{a.name}</b><div className="note">{a.liquid === false ? 'غیرنقد' : 'نقد/ساده'} · {a.owner === 'amir' ? 'امیر' : a.owner === 'spouse' ? 'همسر' : 'مشترک'}</div></div>
+            <div style={{ flex: 1 }}><b>{a.name}</b><div className="note">{a.liquid === false ? 'غیرنقد' : 'نقد/ساده'} · {a.owner === 'amir' ? 'من' : a.owner === 'spouse' ? 'همسر' : 'مشترک'}</div></div>
             <input type="number" value={Math.round(a.valueAt / 10)} onChange={e => updateAsset(a.id, { valueAt: tomanToRial(+e.target.value || 0) })} style={{ width: 120, textAlign: 'center' }} />
             <span className="note">تومان</span>
             <button className="btn bad sm" onClick={() => removeAsset(a.id)}>✕</button>
@@ -619,7 +626,7 @@ function Assets({ db, unit }: { db: DBShape; unit: 'toman'|'rial' }) {
           <Field label="ارزش (تومان)"><input type="number" value={value || ''} onChange={e => setValue(+e.target.value || 0)} /></Field>
           <Field label="مالک">
             <select value={owner} onChange={e => setOwner(e.target.value as Person)}>
-              <option value="shared">مشترک</option><option value="amir">امیر</option><option value="spouse">همسر</option>
+              <option value="shared">مشترک</option><option value="amir">من</option><option value="spouse">همسر</option>
             </select>
           </Field>
         </div>
@@ -646,15 +653,18 @@ function Report({ db, unit, mi }: { db: DBShape; unit: 'toman'|'rial'; mi: numbe
   const byCat = monthTxs.filter(t => t.direction === 'out').reduce<Record<string, number>>((acc, t) => { acc[t.category] = (acc[t.category] || 0) + t.amount; return acc }, {})
   const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1])
   const d = dashboard(txs, (db.loans as Loan[]) ?? [], (db.assets as Asset[]) ?? [], db.accounts ?? [], viewMI)
+  const reportRows = () => [
+    { 'شاخص': 'درآمد', 'مبلغ (تومان)': Math.round(inc / 10) },
+    { 'شاخص': 'هزینه', 'مبلغ (تومان)': Math.round(exp / 10) },
+    { 'شاخص': 'تراز', 'مبلغ (تومان)': Math.round((inc - exp) / 10) },
+    ...cats.map(([c, v]) => ({ 'شاخص': 'هزینه: ' + c, 'مبلغ (تومان)': Math.round(v / 10) })),
+    { 'شاخص': 'دارایی خالص', 'مبلغ (تومان)': Math.round(d.netWorth / 10) }
+  ]
   const doExport = () => {
-    const rows = [
-      { شاخص: 'درآمد', مبلغ_تومان: Math.round(inc / 10) },
-      { شاخص: 'هزینه', مبلغ_تومان: Math.round(exp / 10) },
-      { شاخص: 'تراز', مبلغ_تومان: Math.round((inc - exp) / 10) },
-      ...cats.map(([c, v]) => ({ شاخص: 'هزینه: ' + c, مبلغ_تومان: Math.round(v / 10) })),
-      { شاخص: 'دارایی خالص', مبلغ_تومان: Math.round(d.netWorth / 10) }
-    ]
-    void exportMonthlyReport(rows, formatJalali(j))
+    void exportMonthlyReport(reportRows(), formatJalali(j))
+  }
+  const doCSV = () => {
+    downloadCSV(reportRows(), `monthly-report-${j.year}-${j.month}.csv`)
   }
   return (
     <div className="card">
@@ -676,7 +686,10 @@ function Report({ db, unit, mi }: { db: DBShape; unit: 'toman'|'rial'; mi: numbe
           <tr key={c}><td>{c}</td><td className="mono">{fmtRial(v, unit)}</td><td className="mono">{toFaDigits(exp > 0 ? Math.round(v / exp * 100) : 0)}٪</td></tr>
         ))}
       </table>
-      <button className="btn ac" style={{ marginTop: 10 }} onClick={doExport}>⬇ خروجی Excel</button>
+      <div className="btn-row" style={{ marginTop: 10 }}>
+        <button className="btn ac" onClick={doExport}>⬇ خروجی Excel</button>
+        <button className="btn" onClick={doCSV}>⬇ خروجی CSV</button>
+      </div>
     </div>
   )
 }

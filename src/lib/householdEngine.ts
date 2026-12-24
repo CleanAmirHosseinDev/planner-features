@@ -2,7 +2,7 @@ import type { HouseholdConfig, HouseholdMember, Person, Transaction, Loan, Asset
 
 // ============ member / person helpers ============
 export function members(hh: HouseholdConfig): HouseholdMember[] {
-  return hh.members.length ? hh.members : [{ id: 'amir', name: 'امیر', incomeMonthly: 0 }]
+  return hh.members.length ? hh.members : [{ id: 'amir', name: 'من', incomeMonthly: 0 }]
 }
 export function totalIncome(hh: HouseholdConfig): number {
   return members(hh).reduce((s, m) => s + (m.incomeMonthly || 0), 0)
@@ -96,5 +96,5 @@ export function computeNetWorth(assets: Asset[], loans: Loan[], accounts: Accoun
 // ============ is a person "shared" or individual ============
 export function ownerLabel(p: Person | undefined): string {
   if (p === 'shared') return 'مشترک'
-  return p === 'amir' ? 'امیر' : p === 'spouse' ? 'همسر' : 'مشترک'
+  return p === 'amir' ? 'من' : p === 'spouse' ? 'همسر' : 'مشترک'
 }
